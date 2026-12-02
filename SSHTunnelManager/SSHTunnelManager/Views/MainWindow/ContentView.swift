@@ -8,7 +8,7 @@ private let logger = Logger(
 )
 
 @MainActor
-struct ContentView: View, AppLocalized {
+struct ContentView: View {
     @Environment(TunnelManager.self) private var tunnelManager
     @Environment(AppSettings.self) var settings
     @State private var selectedID: UUID?
@@ -20,49 +20,53 @@ struct ContentView: View, AppLocalized {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            appearanceBar
-
-            NavigationSplitView {
-                sidebar
-            } detail: {
-                detail
-            }
+        NavigationSplitView {
+            sidebar
+        } detail: {
+            detail
         }
+        .navigationTitle("SSH Tunnel Manager")
+        .environment(\.uiLanguage, settings.language)
+        .environment(\.locale, settings.locale)
         .preferredColorScheme(settings.theme.colorScheme)
+        .onAppear { settings.refreshVisibleChrome() }
+        .onChange(of: settings.language) { _, _ in
+            settings.refreshVisibleChrome()
+        }
     }
 
-    /// Language and theme sit above the tunnel list so either switch is one click
-    /// and the window updates before the popover or a relaunch.
-    private var appearanceBar: some View {
-        HStack(spacing: 12) {
-            Text(t("SSH Tunnel Manager"))
-                .font(.headline)
-
-            Spacer(minLength: 16)
-
-            Picker(t("Language"), selection: Bindable(settings).language) {
-                ForEach(AppLanguage.allCases) { language in
-                    Text(language.controlTitle).tag(language)
+    /// Stacked under the tunnel list. The window title is the only name,
+    /// and each control has its own caption instead of sharing one bar.
+    private var appearanceControls: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Language")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Picker("Language", selection: Bindable(settings).language) {
+                    ForEach(AppLanguage.allCases) { language in
+                        Text(language.controlTitle).tag(language)
+                    }
                 }
+                .pickerStyle(.segmented)
+                .labelsHidden()
             }
-            .pickerStyle(.segmented)
-            .frame(width: 168)
-            .labelsHidden()
-            .accessibilityLabel(t("Language"))
 
-            Picker(t("Theme"), selection: Bindable(settings).theme) {
-                Text(t("Light")).tag(AppTheme.light)
-                Text(t("Dark")).tag(AppTheme.dark)
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Theme")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Picker("Theme", selection: Bindable(settings).theme) {
+                    Text("Light").tag(AppTheme.light)
+                    Text("Dark").tag(AppTheme.dark)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
             }
-            .pickerStyle(.segmented)
-            .frame(width: 148)
-            .labelsHidden()
-            .accessibilityLabel(t("Theme"))
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-        .background(.bar)
+        .padding(.horizontal, 12)
+        .padding(.top, 14)
+        .padding(.bottom, 4)
     }
 
     private var sidebar: some View {
@@ -79,7 +83,7 @@ struct ContentView: View, AppLocalized {
                         Image(systemName: "arrow.up")
                     }
                     .disabled(!tunnelManager.canMoveUp(id: item.id))
-                    .help(t("Move Up"))
+                    .help("Move Up")
 
                     Button {
                         tunnelManager.moveItemDown(id: item.id)
@@ -87,7 +91,7 @@ struct ContentView: View, AppLocalized {
                         Image(systemName: "arrow.down")
                     }
                     .disabled(!tunnelManager.canMoveDown(id: item.id))
-                    .help(t("Move Down"))
+                    .help("Move Down")
 
                     Divider()
                         .frame(height: 16)
@@ -99,7 +103,7 @@ struct ContentView: View, AppLocalized {
                         } label: {
                             Image(systemName: "doc.on.doc")
                         }
-                        .help(t("Clone"))
+                        .help("Clone")
                     }
 
                     Spacer()
@@ -109,7 +113,7 @@ struct ContentView: View, AppLocalized {
                     } label: {
                         Image(systemName: "trash")
                     }
-                    .help(t("Delete"))
+                    .help("Delete")
                 }
                 .buttonStyle(.borderless)
                 .padding(.horizontal, 12)
@@ -118,23 +122,29 @@ struct ContentView: View, AppLocalized {
                 Divider()
             }
 
+            appearanceControls
+
+            Divider()
+
             HStack {
                 Button {
                     showPreferences.toggle()
                 } label: {
-                    Label(t("Preferences"), systemImage: "gearshape")
+                    Label("Preferences", systemImage: "gearshape")
                         .font(.caption)
                 }
                 .buttonStyle(.borderless)
                 .popover(isPresented: $showPreferences, arrowEdge: .bottom) {
                     AppPreferencesView()
+                        .environment(\.uiLanguage, settings.language)
+                        .environment(\.locale, settings.locale)
                         .preferredColorScheme(settings.theme.colorScheme)
                 }
 
                 Spacer()
 
                 if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String {
-                    Text(t("v\(version)"))
+                    Text("v\(version)")
                         .font(.caption)
                         .foregroundStyle(.tertiary)
                 }
@@ -142,7 +152,7 @@ struct ContentView: View, AppLocalized {
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
         }
-        .navigationSplitViewColumnWidth(min: 220, ideal: 250, max: 320)
+        .navigationSplitViewColumnWidth(min: 240, ideal: 260, max: 320)
     }
 
     @ViewBuilder
@@ -157,11 +167,11 @@ struct ContentView: View, AppLocalized {
             }
         } else {
             ContentUnavailableView {
-                Label(t("Nothing Selected"), systemImage: "point.3.connected.trianglepath.dotted")
+                Label("Nothing Selected", systemImage: "point.3.connected.trianglepath.dotted")
             } description: {
-                Text(t("Select a tunnel or divider from the sidebar, or create a new one."))
+                Text("Select a tunnel or divider from the sidebar, or create a new one.")
             } actions: {
-                Button(t("Add Tunnel")) {
+                Button("Add Tunnel") {
                     addTunnel()
                 }
                 .buttonStyle(.borderedProminent)
@@ -170,7 +180,7 @@ struct ContentView: View, AppLocalized {
     }
 
     private func addTunnel() {
-        tunnelManager.addTunnel(name: t("New Tunnel"))
+        tunnelManager.addTunnel(name: AppLanguage.string("New Tunnel"))
         selectedID = tunnelManager.tunnels.last?.id
     }
 
@@ -188,10 +198,10 @@ struct ContentView: View, AppLocalized {
 /// Detail pane for a group divider — a single name field with the same
 /// focus/auto-save behavior as the tunnel editor.
 @MainActor
-struct DividerDetailView: View, AppLocalized {
+struct DividerDetailView: View {
     let divider: GroupDivider
     @Environment(TunnelManager.self) private var tunnelManager
-    @Environment(AppSettings.self) var settings
+    @Environment(\.uiLanguage) private var uiLanguage
     @FocusState private var focused: Bool
     @State private var name: String
 
@@ -201,22 +211,23 @@ struct DividerDetailView: View, AppLocalized {
     }
 
     var body: some View {
+        let _ = uiLanguage
         Form {
             Section {
-                TextField(t("Group name"), text: $name)
+                TextField("Group name", text: $name)
                     .textFieldStyle(.roundedBorder)
                     .focused($focused)
                     .onSubmit { save() }
             } header: {
-                Text(t("Group"))
+                Text("Group")
             } footer: {
-                Text(t("Shown as a divider in the sidebar and as a section with a master toggle in the menu bar. Leave empty for an unnamed divider."))
+                Text("Shown as a divider in the sidebar and as a section with a master toggle in the menu bar. Leave empty for an unnamed divider.")
             }
         }
         .formStyle(.grouped)
         .scrollContentBackground(.hidden)
-        .padding(.horizontal)
-        .padding(.vertical, 8)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 18)
         .onChange(of: focused) { _, isFocused in
             // Auto-save when the field loses focus.
             if !isFocused { save() }
@@ -227,7 +238,7 @@ struct DividerDetailView: View, AppLocalized {
         }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button(t("Save")) { save() }
+                Button("Save") { save() }
                     .disabled(name == divider.title)
             }
         }
@@ -242,18 +253,19 @@ struct DividerDetailView: View, AppLocalized {
 /// App-level preferences shown in a popover from the sidebar footer, so the
 /// always-visible UI stays a single button instead of a row of checkboxes.
 @MainActor
-struct AppPreferencesView: View, AppLocalized {
-    @Environment(AppSettings.self) var settings
+struct AppPreferencesView: View {
+    @Environment(\.uiLanguage) private var uiLanguage
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
     @State private var soundsEnabled = TunnelSound.isEnabled
     @State private var notificationsEnabled = TunnelNotification.isEnabled
 
     var body: some View {
+        let _ = uiLanguage
         VStack(alignment: .leading, spacing: 12) {
-            Text(t("Preferences"))
+            Text("Preferences")
                 .font(.headline)
 
-            Toggle(t("Launch at Login"), isOn: $launchAtLogin)
+            Toggle("Launch at Login", isOn: $launchAtLogin)
                 .onChange(of: launchAtLogin) { _, newValue in
                     do {
                         if newValue {
@@ -269,12 +281,12 @@ struct AppPreferencesView: View, AppLocalized {
 
             Divider()
 
-            Toggle(t("Play a sound on connect / disconnect"), isOn: $soundsEnabled)
+            Toggle("Play a sound on connect / disconnect", isOn: $soundsEnabled)
                 .onChange(of: soundsEnabled) { _, newValue in
                     TunnelSound.isEnabled = newValue
                 }
 
-            Toggle(t("Show a notification on connect / disconnect"), isOn: $notificationsEnabled)
+            Toggle("Show a notification on connect / disconnect", isOn: $notificationsEnabled)
                 .onChange(of: notificationsEnabled) { _, newValue in
                     TunnelNotification.isEnabled = newValue
                     if newValue {

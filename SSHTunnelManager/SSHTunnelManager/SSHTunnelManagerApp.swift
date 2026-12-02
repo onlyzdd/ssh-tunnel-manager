@@ -29,8 +29,8 @@ struct SSHTunnelManagerApp: App {
         .defaultSize(width: 800, height: 600)
         .commands {
             CommandGroup(replacing: .newItem) {
-                Button(appDelegate.settings.localized("New Tunnel")) {
-                    appDelegate.tunnelManager.addTunnel(name: appDelegate.settings.localized("New Tunnel"))
+                Button("New Tunnel") {
+                    appDelegate.tunnelManager.addTunnel(name: AppLanguage.string("New Tunnel"))
                 }
                 .keyboardShortcut("n", modifiers: .command)
             }
