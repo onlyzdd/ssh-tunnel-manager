@@ -161,7 +161,10 @@ struct ContentView: View {
         if let item = selectedItem {
             switch item {
             case .tunnel(let tunnel):
+                // A new id replaces the editor. Reusing it would diff the
+                // whole form, then onChange(of: tunnel.id) would reset it.
                 TunnelDetailView(tunnel: tunnel)
+                    .id(tunnel.id)
             case .divider(let divider):
                 DividerDetailView(divider: divider)
                     .id(divider.id)

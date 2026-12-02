@@ -10,78 +10,12 @@ struct TunnelListView: View {
         let _ = uiLanguage
         List(selection: $selection) {
             ForEach(tunnelManager.items) { item in
-                switch item {
-                case .tunnel(let tunnel):
-                    TunnelRow(tunnel: tunnel)
-                        .tag(tunnel.id)
-                        .contextMenu {
-                            Button {
-                                tunnelManager.moveItemUp(id: tunnel.id)
-                            } label: {
-                                Label("Move Up", systemImage: "arrow.up")
-                            }
-                            .disabled(!tunnelManager.canMoveUp(id: tunnel.id))
-
-                            Button {
-                                tunnelManager.moveItemDown(id: tunnel.id)
-                            } label: {
-                                Label("Move Down", systemImage: "arrow.down")
-                            }
-                            .disabled(!tunnelManager.canMoveDown(id: tunnel.id))
-
-                            Divider()
-
-                            Button {
-                                let clone = tunnelManager.cloneTunnel(tunnel)
-                                selection = clone.id
-                            } label: {
-                                Label("Clone", systemImage: "doc.on.doc")
-                            }
-
-                            Button {
-                                let divider = tunnelManager.addDivider(after: tunnel.id)
-                                selection = divider.id
-                            } label: {
-                                Label("Add Divider Below", systemImage: "rectangle.dashed")
-                            }
-
-                            Divider()
-
-                            Button(role: .destructive) {
-                                if selection == tunnel.id { selection = nil }
-                                tunnelManager.deleteTunnel(tunnel)
-                            } label: {
-                                Label("Delete", systemImage: "trash")
-                            }
-                        }
-                case .divider(let divider):
-                    DividerRow(divider: divider)
-                        .tag(divider.id)
-                        .contextMenu {
-                            Button {
-                                tunnelManager.moveItemUp(id: divider.id)
-                            } label: {
-                                Label("Move Up", systemImage: "arrow.up")
-                            }
-                            .disabled(!tunnelManager.canMoveUp(id: divider.id))
-
-                            Button {
-                                tunnelManager.moveItemDown(id: divider.id)
-                            } label: {
-                                Label("Move Down", systemImage: "arrow.down")
-                            }
-                            .disabled(!tunnelManager.canMoveDown(id: divider.id))
-
-                            Divider()
-
-                            Button(role: .destructive) {
-                                if selection == divider.id { selection = nil }
-                                tunnelManager.deleteDivider(divider.id)
-                            } label: {
-                                Label("Delete Divider", systemImage: "trash")
-                            }
-                        }
-                }
+                // The row's value and the language decide its contents. The
+                // selection does not, so a click must not rebuild every row
+                // and every context menu.
+                SidebarRow(item: item, language: uiLanguage, selection: $selection)
+                    .equatable()
+                    .tag(item.id)
             }
             .onMove { tunnelManager.moveItems(from: $0, to: $1) }
             .onDelete(perform: deleteItems)
@@ -121,6 +55,93 @@ struct TunnelListView: View {
             case .divider(let divider):
                 tunnelManager.deleteDivider(divider.id)
             }
+        }
+    }
+}
+
+/// One sidebar row. Equality ignores the selection binding, so choosing
+/// another tunnel or divider does not re-run this body.
+@MainActor
+private struct SidebarRow: View, Equatable {
+    let item: SidebarItem
+    let language: AppLanguage
+    @Binding var selection: UUID?
+    @Environment(TunnelManager.self) private var tunnelManager
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.item == rhs.item && lhs.language == rhs.language
+    }
+
+    var body: some View {
+        switch item {
+        case .tunnel(let tunnel):
+            TunnelRow(tunnel: tunnel)
+                .contextMenu {
+                    Button {
+                        tunnelManager.moveItemUp(id: tunnel.id)
+                    } label: {
+                        Label("Move Up", systemImage: "arrow.up")
+                    }
+                    .disabled(!tunnelManager.canMoveUp(id: tunnel.id))
+
+                    Button {
+                        tunnelManager.moveItemDown(id: tunnel.id)
+                    } label: {
+                        Label("Move Down", systemImage: "arrow.down")
+                    }
+                    .disabled(!tunnelManager.canMoveDown(id: tunnel.id))
+
+                    Divider()
+
+                    Button {
+                        let clone = tunnelManager.cloneTunnel(tunnel)
+                        selection = clone.id
+                    } label: {
+                        Label("Clone", systemImage: "doc.on.doc")
+                    }
+
+                    Button {
+                        let divider = tunnelManager.addDivider(after: tunnel.id)
+                        selection = divider.id
+                    } label: {
+                        Label("Add Divider Below", systemImage: "rectangle.dashed")
+                    }
+
+                    Divider()
+
+                    Button(role: .destructive) {
+                        if selection == tunnel.id { selection = nil }
+                        tunnelManager.deleteTunnel(tunnel)
+                    } label: {
+                        Label("Delete", systemImage: "trash")
+                    }
+                }
+        case .divider(let divider):
+            DividerRow(divider: divider)
+                .contextMenu {
+                    Button {
+                        tunnelManager.moveItemUp(id: divider.id)
+                    } label: {
+                        Label("Move Up", systemImage: "arrow.up")
+                    }
+                    .disabled(!tunnelManager.canMoveUp(id: divider.id))
+
+                    Button {
+                        tunnelManager.moveItemDown(id: divider.id)
+                    } label: {
+                        Label("Move Down", systemImage: "arrow.down")
+                    }
+                    .disabled(!tunnelManager.canMoveDown(id: divider.id))
+
+                    Divider()
+
+                    Button(role: .destructive) {
+                        if selection == divider.id { selection = nil }
+                        tunnelManager.deleteDivider(divider.id)
+                    } label: {
+                        Label("Delete Divider", systemImage: "trash")
+                    }
+                }
         }
     }
 }
