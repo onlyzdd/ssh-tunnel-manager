@@ -1,15 +1,16 @@
 import SwiftUI
 
 @MainActor
-struct MenuBarView: View, AppLocalized {
+struct MenuBarView: View {
     @Environment(TunnelManager.self) private var tunnelManager
     @Environment(AppSettings.self) var settings
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
+        let _ = settings.language
         VStack(alignment: .leading, spacing: 0) {
             if tunnelManager.tunnels.isEmpty {
-                Text(t("No tunnels configured"))
+                Text("No tunnels configured")
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 8)
@@ -35,7 +36,7 @@ struct MenuBarView: View, AppLocalized {
             } label: {
                 HStack {
                     Image(systemName: "gear")
-                    Text(t("Settings..."))
+                    Text("Settings...")
                     Spacer()
                     Text("⌘,")
                         .foregroundStyle(.secondary)
@@ -52,7 +53,7 @@ struct MenuBarView: View, AppLocalized {
             } label: {
                 HStack {
                     Image(systemName: "power")
-                    Text(t("Quit"))
+                    Text("Quit")
                     Spacer()
                     Text("⌘Q")
                         .foregroundStyle(.secondary)
@@ -67,6 +68,8 @@ struct MenuBarView: View, AppLocalized {
         .padding(.vertical, 8)
         .frame(minWidth: 280, maxWidth: 400)
         .fixedSize(horizontal: true, vertical: false)
+        .environment(\.uiLanguage, settings.language)
+        .environment(\.locale, settings.locale)
         .preferredColorScheme(settings.theme.colorScheme)
         // After the sizing modifiers, so the resizer sees the final footprint.
         .background(MenuBarWindowResizer())
@@ -146,17 +149,18 @@ struct TunnelMenuItem: View {
 /// Group header in the tray: name + divider line + one master toggle that
 /// connects or disconnects every tunnel in the group at once.
 @MainActor
-struct GroupHeaderRow: View, AppLocalized {
+struct GroupHeaderRow: View {
     let title: String
     let tunnels: [Tunnel]
     @Environment(TunnelManager.self) private var tunnelManager
-    @Environment(AppSettings.self) var settings
+    @Environment(\.uiLanguage) private var uiLanguage
 
     private var isOn: Bool {
         tunnelManager.isGroupActive(tunnels)
     }
 
     var body: some View {
+        let _ = uiLanguage
         HStack(spacing: 6) {
             if !title.isEmpty {
                 Text(title.uppercased())
@@ -177,7 +181,7 @@ struct GroupHeaderRow: View, AppLocalized {
             .toggleStyle(.switch)
             .controlSize(.mini)
             .labelsHidden()
-            .help(t("Toggle all tunnels in this group"))
+            .help("Toggle all tunnels in this group")
         }
         .padding(.horizontal, 12)
         .padding(.top, 8)

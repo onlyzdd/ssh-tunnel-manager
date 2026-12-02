@@ -1,15 +1,22 @@
+import AppKit
+import ObjectiveC
 import SwiftUI
 
-/// In-app language. Labels on the switch stay fixed so the other language
-/// is always recognizable.
+/// In-app language. The switch's own titles stay fixed so the other language
+/// is always recognizable; every other string goes through SwiftUI.
 enum AppLanguage: String, CaseIterable, Identifiable {
     case zh
     case en
 
     var id: String { rawValue }
 
+    /// `zh-Hans` matches the string catalog and the compiled .lproj.
     var locale: Locale {
-        Locale(identifier: self == .zh ? "zh-Hans" : "en")
+        Locale(identifier: lprojCode)
+    }
+
+    var lprojCode: String {
+        self == .zh ? "zh-Hans" : "en"
     }
 
     var controlTitle: String {
@@ -17,6 +24,12 @@ enum AppLanguage: String, CaseIterable, Identifiable {
         case .zh: return "中文"
         case .en: return "English"
         }
+    }
+
+    /// Lookup that follows the bundle installed for `ui.language`.
+    /// Used for values stored as data, such as a new tunnel's name.
+    static func string(_ key: String) -> String {
+        Bundle.main.localizedString(forKey: key, value: key, table: nil)
     }
 }
 
@@ -31,8 +44,67 @@ enum AppTheme: String, CaseIterable, Identifiable {
     }
 }
 
-/// Language and theme chosen in the window. Both are written to UserDefaults
-/// as soon as they change, and views read them directly so the switch is immediate.
+private struct UILanguageKey: EnvironmentKey {
+    static let defaultValue = AppLanguage.en
+}
+
+extension EnvironmentValues {
+    /// Selected language. Views that show catalog strings read this so SwiftUI
+    /// rebuilds them the moment the switch changes.
+    var uiLanguage: AppLanguage {
+        get { self[UILanguageKey.self] }
+        set { self[UILanguageKey.self] = newValue }
+    }
+}
+
+/// `String(localized:locale:)` does not select a string-catalog language. The
+/// locale only formats interpolations; the words come from the bundle's
+/// launch language. SwiftUI `Text("…")` / `Button("…")` resolve through
+/// `Bundle.localizedString(forKey:value:table:)`, so the selected language
+/// has to own that lookup.
+private final class SelectedLanguageBundle: Bundle, @unchecked Sendable {
+    override func localizedString(forKey key: String, value: String?, table tableName: String?) -> String {
+        let code = ActiveLanguage.current
+        if let path = path(forResource: code, ofType: "lproj"),
+           let bundle = Bundle(path: path) {
+            return bundle.localizedString(forKey: key, value: value ?? key, table: tableName)
+        }
+        // Development language: the catalog key is the English string.
+        // Falling through to super would follow the Mac's language instead.
+        return value ?? key
+    }
+}
+
+private enum ActiveLanguage {
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var code = "en"
+
+    static var current: String {
+        lock.lock()
+        defer { lock.unlock() }
+        return code
+    }
+
+    static func set(_ code: String) {
+        lock.lock()
+        defer { lock.unlock() }
+        self.code = code
+    }
+}
+
+private enum BundleLocalization {
+    private static let install: Void = {
+        object_setClass(Bundle.main, SelectedLanguageBundle.self)
+    }()
+
+    static func apply(_ language: AppLanguage) {
+        _ = install
+        ActiveLanguage.set(language.lprojCode)
+        UserDefaults.standard.set([language.lprojCode], forKey: "AppleLanguages")
+    }
+}
+
+/// Language and theme. Both are written to UserDefaults as soon as they change.
 @MainActor
 @Observable
 final class AppSettings {
@@ -42,7 +114,11 @@ final class AppSettings {
     }
 
     var language: AppLanguage {
-        didSet { UserDefaults.standard.set(language.rawValue, forKey: Key.language) }
+        didSet {
+            UserDefaults.standard.set(language.rawValue, forKey: Key.language)
+            BundleLocalization.apply(language)
+            refreshVisibleChrome()
+        }
     }
 
     var theme: AppTheme {
@@ -63,22 +139,29 @@ final class AppSettings {
         } else {
             theme = .light
         }
+        BundleLocalization.apply(language)
     }
 
-    /// Catalog lookup for the selected language. Does not follow the system
-    /// language, so the in-app switch updates the next render.
-    func localized(_ key: String.LocalizationValue) -> String {
-        String(localized: key, locale: language.locale)
+    /// Window title and the File menu are created outside the SwiftUI tree.
+    func refreshVisibleChrome() {
+        let title = AppLanguage.string("SSH Tunnel Manager")
+        let newTunnel = AppLanguage.string("New Tunnel")
+        for window in NSApp.windows where window.canBecomeMain {
+            window.title = title
+        }
+        if let menu = NSApp.mainMenu {
+            retitle(menu, titles: ["New Tunnel", "新隧道"], to: newTunnel)
+        }
     }
-}
 
-@MainActor
-protocol AppLocalized {
-    var settings: AppSettings { get }
-}
-
-extension AppLocalized {
-    func t(_ key: String.LocalizationValue) -> String {
-        settings.localized(key)
+    private func retitle(_ menu: NSMenu, titles: Set<String>, to title: String) {
+        for item in menu.items {
+            if titles.contains(item.title) {
+                item.title = title
+            }
+            if let submenu = item.submenu {
+                retitle(submenu, titles: titles, to: title)
+            }
+        }
     }
 }

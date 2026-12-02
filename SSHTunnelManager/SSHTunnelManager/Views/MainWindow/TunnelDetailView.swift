@@ -1,10 +1,10 @@
 import SwiftUI
 
 @MainActor
-struct TunnelDetailView: View, AppLocalized {
+struct TunnelDetailView: View {
     let tunnel: Tunnel
     @Environment(TunnelManager.self) private var tunnelManager
-    @Environment(AppSettings.self) var settings
+    @Environment(\.uiLanguage) private var uiLanguage
     @FocusState private var focusedField: Field?
 
     @State private var editedTunnel: Tunnel
@@ -65,13 +65,11 @@ struct TunnelDetailView: View, AppLocalized {
         tunnelManager.status(for: tunnel)
     }
 
-    // Resolved for the in-app language, not the system language, so the
-    // header switch updates this label on the next render.
-    private var statusText: String {
+    private var statusText: LocalizedStringKey {
         switch status {
-        case .disconnected: return t("Disconnected")
-        case .connecting: return t("Connecting...")
-        case .connected: return t("Connected")
+        case .disconnected: return "Disconnected"
+        case .connecting: return "Connecting..."
+        case .connected: return "Connected"
         }
     }
 
@@ -98,20 +96,33 @@ struct TunnelDetailView: View, AppLocalized {
     }
 
     var body: some View {
+        let _ = uiLanguage
         Form {
             Section {
                 HStack {
                     StatusIndicator(status: status, isFailed: lastError != nil)
-                    Text(lastError != nil ? t("Failed") : statusText)
-                        .foregroundStyle(lastError != nil ? .red : statusColor)
+                    Group {
+                        if lastError != nil {
+                            Text("Failed")
+                        } else {
+                            Text(statusText)
+                        }
+                    }
+                    .foregroundStyle(lastError != nil ? .red : statusColor)
 
                     Spacer()
 
-                    Button(status != .disconnected ? t("Disconnect") : t("Connect")) {
+                    Button(action: {
                         if hasChanges {
                             saveChanges()
                         }
                         tunnelManager.toggle(tunnel: editedTunnel)
+                    }) {
+                        if status != .disconnected {
+                            Text("Disconnect")
+                        } else {
+                            Text("Connect")
+                        }
                     }
                     .buttonStyle(.borderedProminent)
                     .tint(status != .disconnected ? .red : .green)
@@ -128,7 +139,7 @@ struct TunnelDetailView: View, AppLocalized {
 
                 UsageRow(label: "SSH", value: sshCommand(for: editedTunnel))
             } header: {
-                Text(t("Status"))
+                Text("Status")
             }
 
             // Right below Status, not at the bottom of the form — these are the
@@ -157,7 +168,7 @@ struct TunnelDetailView: View, AppLocalized {
                                 label: "Sys off",
                                 value: "networksetup -setsocksfirewallproxystate \"\(svc)\" off"
                             )
-                            Text(t("Sys on routes all of this Mac's traffic through the proxy (\(svc) is your current network service); Sys off restores it. Run them in a terminal; needs an admin account. Sys off stays shown here while the tunnel is down."))
+                            Text("Sys on routes all of this Mac's traffic through the proxy (\(svc) is your current network service); Sys off restores it. Run them in a terminal; needs an admin account. Sys off stays shown here while the tunnel is down.")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         case .remote:
@@ -173,7 +184,7 @@ struct TunnelDetailView: View, AppLocalized {
                         }
                     }
                 } header: {
-                    Text(t("Usage"))
+                    Text("Usage")
                 }
             } else if editedTunnel.portMappings.contains(where: { $0.forward == .dynamic }) {
                 // Keep the Sys off line visible while the tunnel is down — it's
@@ -186,33 +197,33 @@ struct TunnelDetailView: View, AppLocalized {
                         label: "Sys off",
                         value: "networksetup -setsocksfirewallproxystate \"\(svc)\" off"
                     )
-                    Text(t("If you enabled the system-level SOCKS proxy while the tunnel was up, this restores direct internet access."))
+                    Text("If you enabled the system-level SOCKS proxy while the tunnel was up, this restores direct internet access.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 } header: {
-                    Text(t("Usage"))
+                    Text("Usage")
                 }
             }
 
             Section {
-                TextField(t("Name"), text: $editedTunnel.name)
+                TextField("Name", text: $editedTunnel.name)
                     .textFieldStyle(.roundedBorder)
                     .focused($focusedField, equals: .name)
             } header: {
-                Text(t("General"))
+                Text("General")
             }
 
             Section {
-                Picker(t("Mode"), selection: $editedTunnel.useAlias) {
-                    Text(t("SSH Alias")).tag(true)
-                    Text(t("Host")).tag(false)
+                Picker("Mode", selection: $editedTunnel.useAlias) {
+                    Text("SSH Alias").tag(true)
+                    Text("Host").tag(false)
                 }
                 .pickerStyle(.segmented)
 
                 if editedTunnel.useAlias {
-                    LabeledContent(t("Alias")) {
+                    LabeledContent("Alias") {
                         HStack(spacing: 4) {
-                            TextField(t("my-server"), text: $editedTunnel.host)
+                            TextField("my-server", text: $editedTunnel.host)
                                 .textFieldStyle(.roundedBorder)
                                 .labelsHidden()
                                 .focused($focusedField, equals: .alias)
@@ -223,7 +234,7 @@ struct TunnelDetailView: View, AppLocalized {
                                 Image(systemName: "chevron.up.chevron.down")
                             }
                             .buttonStyle(.borderless)
-                            .help(t("Choose an alias from ~/.ssh/config"))
+                            .help("Choose an alias from ~/.ssh/config")
                             .popover(isPresented: $isAliasPickerPresented) {
                                 SSHConfigAliasPicker(
                                     selectedAlias: $editedTunnel.host,
@@ -233,13 +244,13 @@ struct TunnelDetailView: View, AppLocalized {
                         }
                     }
 
-                    Text(t("Uses ~/.ssh/config alias (no -i flag needed)"))
+                    Text("Uses ~/.ssh/config alias (no -i flag needed)")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 } else {
-                    LabeledContent(t("Host")) {
+                    LabeledContent("Host") {
                         HStack(spacing: 4) {
-                            TextField(t("user@server.com"), text: $editedTunnel.host)
+                            TextField("user@server.com", text: $editedTunnel.host)
                                 .textFieldStyle(.roundedBorder)
                                 .labelsHidden()
                                 .focused($focusedField, equals: .host)
@@ -253,35 +264,35 @@ struct TunnelDetailView: View, AppLocalized {
                         }
                     }
 
-                    TextField(t("Identity File (optional)"), text: Binding(
+                    TextField("Identity File (optional)", text: Binding(
                         get: { editedTunnel.identityFile ?? "" },
                         set: { editedTunnel.identityFile = $0.isEmpty ? nil : $0 }
                     ))
                     .textFieldStyle(.roundedBorder)
                     .focused($focusedField, equals: .identityFile)
 
-                    Text(t("e.g., ~/.ssh/id_rsa"))
+                    Text("e.g., ~/.ssh/id_rsa")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
 
                 DisclosureGroup(isExpanded: $showExtraOptions) {
                     VStack(alignment: .leading, spacing: 4) {
-                        TextField(t("e.g. -o ConnectTimeout=5"), text: Binding(
+                        TextField("e.g. -o ConnectTimeout=5", text: Binding(
                             get: { editedTunnel.extraOptions ?? "" },
                             set: { editedTunnel.extraOptions = $0.isEmpty ? nil : $0 }
                         ))
                         .textFieldStyle(.roundedBorder)
                         .focused($focusedField, equals: .extraOptions)
-                        .help(t("Appended to the ssh command as-is, before the host. Split on spaces, so quoted values containing spaces won't survive."))
+                        .help("Appended to the ssh command as-is, before the host. Split on spaces, so quoted values containing spaces won't survive.")
 
-                        Text(t("ssh flags the UI doesn't cover, space-separated, e.g. -o ConnectTimeout=5 -o Foo=bar."))
+                        Text("ssh flags the UI doesn't cover, space-separated, e.g. -o ConnectTimeout=5 -o Foo=bar.")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
                     .padding(.top, 2)
                 } label: {
-                    Text(t("Extra SSH options"))
+                    Text("Extra SSH options")
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .contentShape(Rectangle())
                         .onTapGesture { withAnimation { showExtraOptions.toggle() } }
@@ -289,15 +300,15 @@ struct TunnelDetailView: View, AppLocalized {
 
                 DisclosureGroup(isExpanded: $showJumpHost) {
                     VStack(alignment: .leading, spacing: 4) {
-                        TextField(t("e.g. bastion.example.com"), text: Binding(
+                        TextField("e.g. bastion.example.com", text: Binding(
                             get: { editedTunnel.proxyJump ?? "" },
                             set: { editedTunnel.proxyJump = $0.isEmpty ? nil : $0 }
                         ))
                         .textFieldStyle(.roundedBorder)
                         .focused($focusedField, equals: .proxyJump)
-                        .help(t("Adds -J <value>. Reaches the host through one or more bastion hosts, replacing a manual multi-hop ssh."))
+                        .help("Adds -J <value>. Reaches the host through one or more bastion hosts, replacing a manual multi-hop ssh.")
 
-                        Text(t("Optional — routes the login through a bastion to reach the host. Only a login path, not the data flow; -L/-R targets still resolve from the final host. A jump-host-specific key/user goes in ~/.ssh/config. Format: user@host[:port][,user@host2…]"))
+                        Text("Optional — routes the login through a bastion to reach the host. Only a login path, not the data flow; -L/-R targets still resolve from the final host. A jump-host-specific key/user goes in ~/.ssh/config. Format: user@host[:port][,user@host2…]")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -305,13 +316,13 @@ struct TunnelDetailView: View, AppLocalized {
                 } label: {
                     // Make the whole label row toggle, not just the chevron —
                     // DisclosureGroup only wires the triangle up by default on macOS.
-                    Text(t("Jump host"))
+                    Text("Jump host")
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .contentShape(Rectangle())
                         .onTapGesture { withAnimation { showJumpHost.toggle() } }
                 }
             } header: {
-                Text(t("SSH Connection"))
+                Text("SSH Connection")
             }
 
             Section {
@@ -330,50 +341,50 @@ struct TunnelDetailView: View, AppLocalized {
                         remotePort: nextLocalPort()
                     ))
                 } label: {
-                    Label(t("Add Port Mapping"), systemImage: "plus")
+                    Label("Add Port Mapping", systemImage: "plus")
                 }
 
                 ForEach(portConflicts, id: \.port) { conflict in
                     Label(
-                        t("Local port \(String(conflict.port)) is also used by \(conflict.names.joined(separator: ", ")). Only one tunnel can bind a port at a time."),
+                        "Local port \(String(conflict.port)) is also used by \(conflict.names.joined(separator: ", ")). Only one tunnel can bind a port at a time.",
                         systemImage: "exclamationmark.triangle"
                     )
                     .foregroundStyle(.orange)
                     .font(.caption)
                 }
             } header: {
-                Text(t("Port Forwarding"))
+                Text("Port Forwarding")
             } footer: {
-                Text(t("Each mapping adds a -L (local forward), -R (remote forward), or -D (SOCKS proxy) flag to the SSH command."))
+                Text("Each mapping adds a -L (local forward), -R (remote forward), or -D (SOCKS proxy) flag to the SSH command.")
             }
 
             Section {
-                Toggle(t("Auto-connect on launch"), isOn: $editedTunnel.autoConnect)
+                Toggle("Auto-connect on launch", isOn: $editedTunnel.autoConnect)
             } header: {
-                Text(t("Options"))
+                Text("Options")
             }
 
             Section {
                 DisclosureGroup(isExpanded: $showMore) {
             Section {
-                LabeledContent(t("Connect Timeout")) {
+                LabeledContent("Connect Timeout") {
                     HStack(spacing: 4) {
-                        TextField(t("Connect Timeout"), text: Binding(
+                        TextField("Connect Timeout", text: Binding(
                             get: { editedTunnel.connectTimeout.map(String.init) ?? "" },
                             set: { editedTunnel.connectTimeout = Int($0) }
-                        ), prompt: Text(t("off")))
+                        ), prompt: Text("off"))
                         .textFieldStyle(.roundedBorder)
                         .labelsHidden()
                         .frame(width: 70)
                         .focused($focusedField, equals: .connectTimeout)
-                        .help(t("Seconds ssh waits to establish the connection before giving up. Blank = wait indefinitely."))
-                        Text(t("sec")).foregroundStyle(.secondary)
+                        .help("Seconds ssh waits to establish the connection before giving up. Blank = wait indefinitely.")
+                        Text("sec").foregroundStyle(.secondary)
                     }
                 }
 
-                LabeledContent(t("Alive Interval")) {
+                LabeledContent("Alive Interval") {
                     HStack(spacing: 4) {
-                        TextField(t("Alive Interval"), text: Binding(
+                        TextField("Alive Interval", text: Binding(
                             get: { editedTunnel.serverAliveInterval.map(String.init) ?? "" },
                             set: { editedTunnel.serverAliveInterval = Int($0) }
                         ), prompt: Text("\(Tunnel.defaultServerAliveInterval)"))
@@ -381,13 +392,13 @@ struct TunnelDetailView: View, AppLocalized {
                         .labelsHidden()
                         .frame(width: 70)
                         .focused($focusedField, equals: .aliveInterval)
-                        .help(t("Seconds between keepalive probes that detect a dead connection. Blank uses the default (\(Tunnel.defaultServerAliveInterval))."))
-                        Text(t("sec")).foregroundStyle(.secondary)
+                        .help("Seconds between keepalive probes that detect a dead connection. Blank uses the default (\(Tunnel.defaultServerAliveInterval)).")
+                        Text("sec").foregroundStyle(.secondary)
                     }
                 }
 
-                LabeledContent(t("Alive Count Max")) {
-                    TextField(t("Alive Count Max"), text: Binding(
+                LabeledContent("Alive Count Max") {
+                    TextField("Alive Count Max", text: Binding(
                         get: { editedTunnel.serverAliveCountMax.map(String.init) ?? "" },
                         set: { editedTunnel.serverAliveCountMax = Int($0) }
                     ), prompt: Text("\(Tunnel.defaultServerAliveCountMax)"))
@@ -395,51 +406,51 @@ struct TunnelDetailView: View, AppLocalized {
                     .labelsHidden()
                     .frame(width: 70)
                     .focused($focusedField, equals: .aliveCountMax)
-                    .help(t("Drop the connection after this many missed keepalive probes. Blank uses the default (\(Tunnel.defaultServerAliveCountMax))."))
+                    .help("Drop the connection after this many missed keepalive probes. Blank uses the default (\(Tunnel.defaultServerAliveCountMax)).")
                 }
             } header: {
-                Text(t("Connection Resilience"))
+                Text("Connection Resilience")
             } footer: {
-                Text(t("A blank field uses its placeholder default; hover a field for what it does. Connect Timeout is off unless set."))
+                Text("A blank field uses its placeholder default; hover a field for what it does. Connect Timeout is off unless set.")
             }
 
             Section {
-                Toggle(t("Compression"), isOn: $editedTunnel.compression)
-                    .help(t("Compress the data stream (-C). Can help on slow links; costs CPU."))
+                Toggle("Compression", isOn: $editedTunnel.compression)
+                    .help("Compress the data stream (-C). Can help on slow links; costs CPU.")
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Toggle(t("Survive brief network drops"), isOn: $editedTunnel.disableTCPKeepAlive)
-                        .help(t("Sets TCPKeepAlive=no, so a short outage doesn't tear the connection down at the TCP layer; the Alive Interval probes above handle liveness instead."))
-                    Text(t("Keeps the tunnel up through short outages instead of dropping immediately."))
+                    Toggle("Survive brief network drops", isOn: $editedTunnel.disableTCPKeepAlive)
+                        .help("Sets TCPKeepAlive=no, so a short outage doesn't tear the connection down at the TCP layer; the Alive Interval probes above handle liveness instead.")
+                    Text("Keeps the tunnel up through short outages instead of dropping immediately.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Toggle(t("Skip host key check"), isOn: $editedTunnel.skipHostKeyCheck)
-                        .help(t("Sets StrictHostKeyChecking=no and UserKnownHostsFile=/dev/null."))
-                    Text(t("For hosts recreated on the same address. Disables protection against a changed/spoofed host — use only on trusted networks."))
+                    Toggle("Skip host key check", isOn: $editedTunnel.skipHostKeyCheck)
+                        .help("Sets StrictHostKeyChecking=no and UserKnownHostsFile=/dev/null.")
+                    Text("For hosts recreated on the same address. Disables protection against a changed/spoofed host — use only on trusted networks.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
 
                 DisclosureGroup(isExpanded: $showLocalCommand) {
                     VStack(alignment: .leading, spacing: 4) {
-                        TextField(t("e.g. open http://localhost:8080"), text: Binding(
+                        TextField("e.g. open http://localhost:8080", text: Binding(
                             get: { editedTunnel.localCommand ?? "" },
                             set: { editedTunnel.localCommand = $0.isEmpty ? nil : $0 }
                         ))
                         .textFieldStyle(.roundedBorder)
                         .focused($focusedField, equals: .localCommand)
-                        .help(t("Adds -o PermitLocalCommand=yes -o LocalCommand=<value>. ssh waits for the command to finish before serving the tunnel, so end long-running commands with &."))
+                        .help("Adds -o PermitLocalCommand=yes -o LocalCommand=<value>. ssh waits for the command to finish before serving the tunnel, so end long-running commands with &.")
 
-                        Text(t("Runs on this Mac through your shell each time the tunnel connects, including auto-reconnects."))
+                        Text("Runs on this Mac through your shell each time the tunnel connects, including auto-reconnects.")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
                     .padding(.top, 2)
                 } label: {
-                    Text(t("Run command on connect"))
+                    Text("Run command on connect")
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .contentShape(Rectangle())
                         .onTapGesture { withAnimation { showLocalCommand.toggle() } }
@@ -447,21 +458,21 @@ struct TunnelDetailView: View, AppLocalized {
 
                 DisclosureGroup(isExpanded: $showControlPath) {
                     VStack(alignment: .leading, spacing: 4) {
-                        TextField(t("e.g. ~/.ssh/master-myhost.sock"), text: Binding(
+                        TextField("e.g. ~/.ssh/master-myhost.sock", text: Binding(
                             get: { editedTunnel.controlPath ?? "" },
                             set: { editedTunnel.controlPath = $0.isEmpty ? nil : $0 }
                         ))
                         .textFieldStyle(.roundedBorder)
                         .focused($focusedField, equals: .controlPath)
-                        .help(t("Sets -o ControlPath=<value>. The forward attaches to the master connection behind this socket instead of authenticating itself. The app never creates a master; without a live one, connecting fails with a visible reason."))
+                        .help("Sets -o ControlPath=<value>. The forward attaches to the master connection behind this socket instead of authenticating itself. The app never creates a master; without a live one, connecting fails with a visible reason.")
 
-                        Text(t("For servers needing an interactive login (password, TOTP, Duo) the app can't answer: log in once in a terminal with  ssh -M -S <this path> -fN <host>  and answer the prompts there. While that master lives, this tunnel connects and auto-reconnects through it with no prompts; when it dies, reconnect it in the terminal."))
+                        Text("For servers needing an interactive login (password, TOTP, Duo) the app can't answer: log in once in a terminal with  ssh -M -S <this path> -fN <host>  and answer the prompts there. While that master lives, this tunnel connects and auto-reconnects through it with no prompts; when it dies, reconnect it in the terminal.")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
                     .padding(.top, 2)
                 } label: {
-                    Text(t("Reuse existing SSH connection"))
+                    Text("Reuse existing SSH connection")
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .contentShape(Rectangle())
                         .onTapGesture { withAnimation { showControlPath.toggle() } }
@@ -469,31 +480,31 @@ struct TunnelDetailView: View, AppLocalized {
 
                 DisclosureGroup(isExpanded: $showCustomCommand) {
                     VStack(alignment: .leading, spacing: 4) {
-                        TextField(t("e.g. /opt/homebrew/bin/tsh ssh"), text: Binding(
+                        TextField("e.g. /opt/homebrew/bin/tsh ssh", text: Binding(
                             get: { editedTunnel.customCommand ?? "" },
                             set: { editedTunnel.customCommand = $0.isEmpty ? nil : $0 }
                         ))
                         .textFieldStyle(.roundedBorder)
                         .focused($focusedField, equals: .customCommand)
-                        .help(t("Replaces /usr/bin/ssh. First word is the executable, the rest lead the arguments. Only -N, the port forwards, Extra SSH options, and the host are passed — identity, port, and the app's OpenSSH -o options are skipped, since a non-OpenSSH client may reject them."))
+                        .help("Replaces /usr/bin/ssh. First word is the executable, the rest lead the arguments. Only -N, the port forwards, Extra SSH options, and the host are passed — identity, port, and the app's OpenSSH -o options are skipped, since a non-OpenSSH client may reject them.")
 
-                        Text(t("Runs this instead of /usr/bin/ssh — any client that accepts OpenSSH-style -N/-L/-R/-D flags works (Teleport's tsh ssh, cloud CLI ssh wrappers, …). Passes only -N, the forwards, Extra SSH options, and the host — add anything else your command supports to Extra SSH options. Auth prompts can't be answered here, so log in (e.g. tsh login) in a terminal first."))
+                        Text("Runs this instead of /usr/bin/ssh — any client that accepts OpenSSH-style -N/-L/-R/-D flags works (Teleport's tsh ssh, cloud CLI ssh wrappers, …). Passes only -N, the forwards, Extra SSH options, and the host — add anything else your command supports to Extra SSH options. Auth prompts can't be answered here, so log in (e.g. tsh login) in a terminal first.")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
                     .padding(.top, 2)
                 } label: {
-                    Text(t("Custom SSH command"))
+                    Text("Custom SSH command")
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .contentShape(Rectangle())
                         .onTapGesture { withAnimation { showCustomCommand.toggle() } }
                 }
 
             } header: {
-                Text(t("Advanced"))
+                Text("Advanced")
             }
             } label: {
-                Text(t("More options"))
+                Text("More options")
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
                     .onTapGesture { withAnimation { showMore.toggle() } }
@@ -502,15 +513,15 @@ struct TunnelDetailView: View, AppLocalized {
         }
         .formStyle(.grouped)
         .scrollContentBackground(.hidden)
-        .padding(.horizontal)
-        .padding(.vertical, 8)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 16)
         .contentShape(Rectangle())
         .onTapGesture {
             focusedField = nil
         }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button(t("Save")) {
+                Button("Save") {
                     saveChanges()
                 }
                 .disabled(!hasChanges)
@@ -695,16 +706,17 @@ private enum NetworkServiceDetector {
 }
 
 @MainActor
-private struct SSHConfigAliasPicker: View, AppLocalized {
-    @Environment(AppSettings.self) var settings
+private struct SSHConfigAliasPicker: View {
+    @Environment(\.uiLanguage) private var uiLanguage
     @Binding var selectedAlias: String
     @Binding var isPresented: Bool
     @State private var aliases: [String] = []
 
     var body: some View {
+        let _ = uiLanguage
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text(t("Aliases in ~/.ssh/config"))
+                Text("Aliases in ~/.ssh/config")
                     .font(.headline)
 
                 Spacer()
@@ -715,11 +727,11 @@ private struct SSHConfigAliasPicker: View, AppLocalized {
                     Image(systemName: "arrow.clockwise")
                 }
                 .buttonStyle(.borderless)
-                .help(t("Refresh aliases"))
+                .help("Refresh aliases")
             }
 
             if aliases.isEmpty {
-                Text(t("No aliases found in ~/.ssh/config"))
+                Text("No aliases found in ~/.ssh/config")
                     .foregroundStyle(.secondary)
             } else {
                 ScrollView {
@@ -755,26 +767,27 @@ private struct SSHConfigAliasPicker: View, AppLocalized {
 }
 
 @MainActor
-struct PortMappingEditor: View, AppLocalized {
-    @Environment(AppSettings.self) var settings
+struct PortMappingEditor: View {
+    @Environment(\.uiLanguage) private var uiLanguage
     @Binding var mapping: PortMapping
     @FocusState.Binding var focusedField: TunnelDetailView.Field?
     let canRemove: Bool
     let onRemove: () -> Void
 
     var body: some View {
+        let _ = uiLanguage
         VStack(alignment: .leading, spacing: 8) {
-            Picker(t("Type"), selection: $mapping.forward) {
-                Text(t("Local Forward")).tag(ForwardType.local)
-                Text(t("Remote Forward")).tag(ForwardType.remote)
-                Text(t("SOCKS Proxy")).tag(ForwardType.dynamic)
+            Picker("Type", selection: $mapping.forward) {
+                Text("Local Forward").tag(ForwardType.local)
+                Text("Remote Forward").tag(ForwardType.remote)
+                Text("SOCKS Proxy").tag(ForwardType.dynamic)
             }
             .pickerStyle(.segmented)
             .labelsHidden()
 
-            LabeledContent(mapping.forward == .dynamic ? t("Listen") : t("Local")) {
+            LabeledContent(mapping.forward == .dynamic ? "Listen" : "Local") {
                 HStack(spacing: 4) {
-                    TextField(t("Host"), text: $mapping.localHost)
+                    TextField("Host", text: $mapping.localHost)
                         .textFieldStyle(.roundedBorder)
                         .labelsHidden()
                         .focused($focusedField, equals: .mappingLocalHost(mapping.id))
@@ -790,9 +803,9 @@ struct PortMappingEditor: View, AppLocalized {
 
             switch mapping.forward {
             case .local, .remote:
-                LabeledContent(t("Remote")) {
+                LabeledContent("Remote") {
                     HStack(spacing: 4) {
-                        TextField(t("Host"), text: $mapping.remoteHost)
+                        TextField("Host", text: $mapping.remoteHost)
                             .textFieldStyle(.roundedBorder)
                             .labelsHidden()
                             .focused($focusedField, equals: .mappingRemoteHost(mapping.id))
@@ -806,18 +819,18 @@ struct PortMappingEditor: View, AppLocalized {
                     }
                 }
                 if mapping.forward == .remote {
-                    Text(t("Reverse of a local forward: the server listens on the Remote address and sends connections back to the Local port on this Mac. Set the Remote host to 0.0.0.0 (and enable GatewayPorts on the server) to accept connections from beyond the server itself."))
+                    Text("Reverse of a local forward: the server listens on the Remote address and sends connections back to the Local port on this Mac. Set the Remote host to 0.0.0.0 (and enable GatewayPorts on the server) to accept connections from beyond the server itself.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
             case .dynamic:
-                Text(t("SOCKS5 proxy — point your app or system proxy at this address."))
+                Text("SOCKS5 proxy — point your app or system proxy at this address.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
 
             if canRemove {
-                Button(t("Remove"), role: .destructive) {
+                Button("Remove", role: .destructive) {
                     onRemove()
                 }
                 .font(.caption)
@@ -828,38 +841,44 @@ struct PortMappingEditor: View, AppLocalized {
 }
 
 @MainActor
-struct UsageRow: View, AppLocalized {
-    @Environment(AppSettings.self) var settings
+struct UsageRow: View {
+    @Environment(\.uiLanguage) private var uiLanguage
     let label: String
     let value: String
     @State private var copied = false
 
     var body: some View {
-        HStack {
-            Text(label)
-                .foregroundStyle(.secondary)
-                .frame(width: 80, alignment: .leading)
+        let _ = uiLanguage
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(label)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.secondary)
+                Spacer(minLength: 12)
+                Button {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(value, forType: .string)
+                    copied = true
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                        copied = false
+                    }
+                } label: {
+                    Image(systemName: copied ? "checkmark" : "doc.on.doc")
+                }
+                .buttonStyle(.borderless)
+                .foregroundStyle(copied ? .green : .secondary)
+                .help("Copy to clipboard")
+            }
 
             Text(value)
-                .font(.system(.body, design: .monospaced))
+                .font(.system(.callout, design: .monospaced))
+                .foregroundStyle(.primary)
                 .textSelection(.enabled)
-
-            Spacer()
-
-            Button {
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(value, forType: .string)
-                copied = true
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-                    copied = false
-                }
-            } label: {
-                Image(systemName: copied ? "checkmark" : "doc.on.doc")
-            }
-            .buttonStyle(.borderless)
-            .foregroundStyle(copied ? .green : .secondary)
-            .help(t("Copy to clipboard"))
+                .lineSpacing(3)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
         }
+        .padding(.vertical, 6)
     }
 }
 
