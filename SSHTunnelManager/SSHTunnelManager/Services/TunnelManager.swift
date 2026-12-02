@@ -774,11 +774,13 @@ class TunnelManager {
 
     // MARK: - Tunnel CRUD
 
-    func addTunnel() {
+    /// New tunnels open in SSH Alias mode. `name` is already localized by the caller.
+    func addTunnel(name: String = "New Tunnel") {
         let newTunnel = Tunnel(
-            name: "New Tunnel",
-            host: "user@example.com",
-            port: 22
+            name: name,
+            host: "",
+            port: 22,
+            useAlias: true
         )
         items.append(.tunnel(newTunnel))
         Task { await saveTunnels() }

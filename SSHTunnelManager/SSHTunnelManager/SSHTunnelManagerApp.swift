@@ -11,6 +11,7 @@ struct SSHTunnelManagerApp: App {
         MenuBarExtra {
             MenuBarView()
                 .environment(appDelegate.tunnelManager)
+                .environment(appDelegate.settings)
         } label: {
             Image(systemName: "point.3.connected.trianglepath.dotted")
         }
@@ -20,15 +21,16 @@ struct SSHTunnelManagerApp: App {
         Window("SSH Tunnel Manager", id: "main") {
             ContentView()
                 .environment(appDelegate.tunnelManager)
-                .frame(minWidth: 600, minHeight: 400)
+                .environment(appDelegate.settings)
+                .frame(minWidth: 720, minHeight: 460)
         }
         .windowStyle(.automatic)
         .windowResizability(.contentSize)
         .defaultSize(width: 800, height: 600)
         .commands {
             CommandGroup(replacing: .newItem) {
-                Button("New Tunnel") {
-                    appDelegate.tunnelManager.addTunnel()
+                Button(appDelegate.settings.localized("New Tunnel")) {
+                    appDelegate.tunnelManager.addTunnel(name: appDelegate.settings.localized("New Tunnel"))
                 }
                 .keyboardShortcut("n", modifiers: .command)
             }
@@ -39,6 +41,7 @@ struct SSHTunnelManagerApp: App {
 @MainActor
 class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, UNUserNotificationCenterDelegate {
     let tunnelManager = TunnelManager()
+    let settings = AppSettings()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Make app accessory - no dock icon, proper focus handling
