@@ -11,38 +11,31 @@ struct SSHTunnelManagerApp: App {
         ProcessInfo.processInfo.environment["SSH_TUNNEL_UI_PROBE"] == "1"
     }
 
+    /// SceneBuilder has no `buildEither`, so `body` cannot contain `if`.
+    /// The probe decision lives in `openProbeWindowIfNeeded()`, a normal function.
     var body: some Scene {
-        if Self.isUIProbe {
-            // A normal window, shown at launch, so XCUITest can click it.
-            WindowGroup("SSH Tunnel Manager") {
-                mainContent
-            }
-            .windowStyle(.automatic)
-            .windowResizability(.contentSize)
-            .defaultSize(width: 800, height: 600)
-        } else {
-            MenuBarExtra {
-                MenuBarView()
-                    .environment(appDelegate.tunnelManager)
-                    .environment(appDelegate.settings)
-            } label: {
-                Image(systemName: "point.3.connected.trianglepath.dotted")
-            }
-            .menuBarExtraStyle(.window)
+        MenuBarExtra {
+            MenuBarView()
+                .environment(appDelegate.tunnelManager)
+                .environment(appDelegate.settings)
+        } label: {
+            Image(systemName: "point.3.connected.trianglepath.dotted")
+                .background(ProbeWindowOpener())
+        }
+        .menuBarExtraStyle(.window)
 
-            Window("SSH Tunnel Manager", id: "main") {
-                mainContent
-            }
-            .windowStyle(.automatic)
-            .windowResizability(.contentSize)
-            .defaultSize(width: 800, height: 600)
-            .commands {
-                CommandGroup(replacing: .newItem) {
-                    Button("New Tunnel") {
-                        appDelegate.tunnelManager.addTunnel(name: AppLanguage.string("New Tunnel"))
-                    }
-                    .keyboardShortcut("n", modifiers: .command)
+        Window("SSH Tunnel Manager", id: "main") {
+            mainContent
+        }
+        .windowStyle(.automatic)
+        .windowResizability(.contentSize)
+        .defaultSize(width: 800, height: 600)
+        .commands {
+            CommandGroup(replacing: .newItem) {
+                Button("New Tunnel") {
+                    appDelegate.tunnelManager.addTunnel(name: AppLanguage.string("New Tunnel"))
                 }
+                .keyboardShortcut("n", modifiers: .command)
             }
         }
     }
@@ -52,6 +45,28 @@ struct SSHTunnelManagerApp: App {
             .environment(appDelegate.tunnelManager)
             .environment(appDelegate.settings)
             .frame(minWidth: 720, minHeight: 460)
+    }
+
+    private static var didOpenProbeWindow = false
+
+    /// Not a SceneBuilder. Opens the main window only for the UI probe.
+    static func openProbeWindowIfNeeded(open: OpenWindowAction) {
+        guard isUIProbe, !didOpenProbeWindow else { return }
+        didOpenProbeWindow = true
+        open(id: "main")
+    }
+}
+
+/// Lives in the menu-bar label so it exists at launch without an `if` in `App.body`.
+private struct ProbeWindowOpener: View {
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        Color.clear
+            .frame(width: 0, height: 0)
+            .onAppear {
+                SSHTunnelManagerApp.openProbeWindowIfNeeded(open: openWindow)
+            }
     }
 }
 
