@@ -125,6 +125,9 @@ final class AppSettings {
         didSet { UserDefaults.standard.set(theme.rawValue, forKey: Key.theme) }
     }
 
+    /// Same locale SwiftUI uses for the selected language.
+    var locale: Locale { language.locale }
+
     init() {
         if let raw = UserDefaults.standard.string(forKey: Key.language),
            let stored = AppLanguage(rawValue: raw) {
