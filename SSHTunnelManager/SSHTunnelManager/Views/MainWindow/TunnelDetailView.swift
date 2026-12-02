@@ -87,6 +87,13 @@ struct TunnelDetailView: View {
         tunnelManager.lastError(for: tunnel)
     }
 
+    /// True when the usage rows need the current network service name.
+    /// This does not change just because a different tunnel with the same
+    /// shape was selected, so the lookup task is not restarted per click.
+    private var wantsNetworkService: Bool {
+        editedTunnel.portMappings.contains { $0.forward == .dynamic }
+    }
+
     /// Local ports this tunnel shares with others — checked against the live
     /// edits so the warning updates as you type a port number.
     private var portConflicts: [(port: Int, names: [String])] {
@@ -367,6 +374,9 @@ struct TunnelDetailView: View {
 
             Section {
                 DisclosureGroup(isExpanded: $showMore) {
+            // Collapsed advanced controls are not part of a selection update.
+            // Building them on every click reconstructed the whole form.
+            if showMore {
             Section {
                 LabeledContent("Connect Timeout") {
                     HStack(spacing: 4) {
@@ -504,6 +514,7 @@ struct TunnelDetailView: View {
             } header: {
                 Text("Advanced")
             }
+            }
             } label: {
                 Text("More options")
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -529,31 +540,52 @@ struct TunnelDetailView: View {
             }
         }
         .onChange(of: tunnel.id) { _, _ in
-            // Reload the editor only when a *different* tunnel is selected — not
-            // when this tunnel's own save round-trips back through `tunnel`. The
-            // latter would clobber an edit made right after an auto-save (e.g.
-            // removing a port mapping just after a field blur saved the prior set).
-            editedTunnel = tunnel
-            showJumpHost = !(tunnel.proxyJump ?? "").isEmpty
-            showExtraOptions = !(tunnel.extraOptions ?? "").isEmpty
-            showLocalCommand = !(tunnel.localCommand ?? "").isEmpty
-            showCustomCommand = !(tunnel.customCommand ?? "").isEmpty
-            showControlPath = !(tunnel.controlPath ?? "").isEmpty
-            showMore = Self.needsMore(tunnel)
-        }
-        .onChange(of: focusedField) { oldValue, newValue in
-            if oldValue != nil && newValue != oldValue && hasChanges {
-                saveChanges()
+            // `tunnel` is already the newly selected one. `editedTunnel` is
+            // still the previous draft. Compare it with the saved copy: a
+            // plain click must not encode tunnels.json or restart ssh.
+            // A save of this same tunnel does not change the id, so it does
+            // not land here and cannot wipe an edit made right after a blur.
+            if editedTunnel.id != tunnel.id,
+               let stored = tunnelManager.tunnels.first(where: { $0.id == editedTunnel.id }),
+               editedTunnel != stored {
+                tunnelManager.updateTunnel(editedTunnel)
+            }
+            let loaded = tunnel
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) {
+                // Resign first so a focused field commits into the previous
+                // draft. A commit that arrives after the swap would paint the
+                // previous tunnel's text into this one; the async pass below
+                // puts the loaded values back.
+                focusedField = nil
+                editedTunnel = loaded
+                showJumpHost = !(loaded.proxyJump ?? "").isEmpty
+                showExtraOptions = !(loaded.extraOptions ?? "").isEmpty
+                showLocalCommand = !(loaded.localCommand ?? "").isEmpty
+                showCustomCommand = !(loaded.customCommand ?? "").isEmpty
+                showControlPath = !(loaded.controlPath ?? "").isEmpty
+                showMore = Self.needsMore(loaded)
+            }
+            DispatchQueue.main.async {
+                guard editedTunnel.id == loaded.id, editedTunnel != loaded else { return }
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) {
+                    editedTunnel = loaded
+                }
             }
         }
-        .task(id: status) {
-            // Also while disconnected — the standalone Sys off row needs the
-            // service name too.
-            guard editedTunnel.portMappings.contains(where: { $0.forward == .dynamic })
-            else { return }
-            activeNetworkService = await Task.detached {
-                NetworkServiceDetector.activeService()
-            }.value
+        .onChange(of: focusedField) { oldValue, newValue in
+            // Ids differ while a sidebar click is loading the next tunnel.
+            // Saving then would write this draft onto the wrong tunnel.
+            guard oldValue != nil, newValue != oldValue, hasChanges else { return }
+            guard editedTunnel.id == tunnel.id else { return }
+            saveChanges()
+        }
+        .task(id: wantsNetworkService) {
+            guard wantsNetworkService else { return }
+            activeNetworkService = await ActiveNetworkService.cached()
         }
     }
 
@@ -660,6 +692,27 @@ struct TunnelDetailView: View {
         return cmd
     }
 
+}
+
+/// `route` and `networksetup` are the slow part of opening a SOCKS tunnel's
+/// detail. The service name does not depend on which sidebar row is selected,
+/// so the processes run once per launch and every later click reuses the name.
+@MainActor
+private enum ActiveNetworkService {
+    private static var resolved = false
+    private static var value: String?
+
+    static func cached() async -> String? {
+        if resolved { return value }
+        let detected = await Task.detached {
+            NetworkServiceDetector.activeService()
+        }.value
+        if !resolved {
+            value = detected
+            resolved = true
+        }
+        return value
+    }
 }
 
 /// Read-only lookup of the network service that currently holds the default

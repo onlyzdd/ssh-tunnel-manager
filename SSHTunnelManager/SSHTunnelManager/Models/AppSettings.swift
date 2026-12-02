@@ -63,15 +63,44 @@ extension EnvironmentValues {
 /// `Bundle.localizedString(forKey:value:table:)`, so the selected language
 /// has to own that lookup.
 private final class SelectedLanguageBundle: Bundle, @unchecked Sendable {
+    private static let cacheLock = NSLock()
+    nonisolated(unsafe) private static var cachedCode: String?
+    nonisolated(unsafe) private static var cachedBundle: Bundle?
+
     override func localizedString(forKey key: String, value: String?, table tableName: String?) -> String {
         let code = ActiveLanguage.current
-        if let path = path(forResource: code, ofType: "lproj"),
-           let bundle = Bundle(path: path) {
+        if let bundle = Self.languageBundle(code: code, host: self) {
             return bundle.localizedString(forKey: key, value: value ?? key, table: tableName)
         }
         // Development language: the catalog key is the English string.
         // Falling through to super would follow the Mac's language instead.
         return value ?? key
+    }
+
+    /// One Bundle per language. Building a new one per lookup stats the app
+    /// bundle and re-reads the strings file, and the detail form does that
+    /// for every label whenever the sidebar selection changes.
+    private static func languageBundle(code: String, host: Bundle) -> Bundle? {
+        cacheLock.lock()
+        if cachedCode == code {
+            let bundle = cachedBundle
+            cacheLock.unlock()
+            return bundle
+        }
+        cacheLock.unlock()
+
+        let found: Bundle?
+        if let path = host.path(forResource: code, ofType: "lproj") {
+            found = Bundle(path: path)
+        } else {
+            found = nil
+        }
+
+        cacheLock.lock()
+        cachedCode = code
+        cachedBundle = found
+        cacheLock.unlock()
+        return found
     }
 }
 
