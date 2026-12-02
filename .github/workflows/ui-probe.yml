@@ -26,19 +26,25 @@ jobs:
       - name: Click through language, alias, and theme
         env:
           UITEST_SCREENSHOT_DIR: ${{ github.workspace }}/ui-probe-screenshots
+          # xcodebuild forwards TEST_RUNNER_* into the test process, without the prefix.
+          TEST_RUNNER_UITEST_SCREENSHOT_DIR: ${{ github.workspace }}/ui-probe-screenshots
         run: |
           mkdir -p "$UITEST_SCREENSHOT_DIR"
           cd SSHTunnelManager
           set -o pipefail
+          # This invocation only. The project still ships LSUIElement and an accessory policy.
           xcodebuild test \
             -scheme SSHTunnelManager \
             -destination 'platform=macOS' \
             -only-testing:SSHTunnelManagerUITests \
+            -parallel-testing-enabled NO \
             CODE_SIGN_STYLE=Manual \
             CODE_SIGN_IDENTITY=- \
             CODE_SIGNING_ALLOWED=YES \
+            CODE_SIGNING_REQUIRED=NO \
             DEVELOPMENT_TEAM= \
             ENABLE_HARDENED_RUNTIME=NO \
+            INFOPLIST_KEY_LSUIElement=NO \
             | tee "$UITEST_SCREENSHOT_DIR/xcodebuild.log"
 
       - name: List probe files

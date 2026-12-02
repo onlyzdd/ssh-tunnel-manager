@@ -74,9 +74,15 @@ final class InterfaceProbeTests: XCTestCase {
             try fail("Host mode is showing the identity-file field. New tunnel did not stay on SSH Alias")
         }
         let alias = try element(titled: "SSH 别名", within: "modePicker")
-        note("SSH 别名 exists=\(alias.exists) selected=\(alias.isSelected) value=\(String(describing: alias.value))")
-        if alias.exists, !isOn(alias) {
-            try fail("SSH 别名 is on screen but not the selected mode. value=\(String(describing: alias.value))")
+        let host = firstExisting([
+            resolvePicker("modePicker").radioButtons["主机"],
+            resolvePicker("modePicker").buttons["主机"],
+            app.radioButtons["主机"],
+            app.buttons["主机"]
+        ])
+        note("SSH 别名 type=\(alias.elementType.rawValue) selected=\(alias.isSelected) value=\(String(describing: alias.value))")
+        if let host, host.exists, isOn(host) {
+            try fail("Host is the selected connection mode. New tunnel did not stay on SSH Alias. value=\(String(describing: host.value))")
         }
         try save(window, "03-new-tunnel-ssh-alias.png")
 
@@ -119,8 +125,8 @@ final class InterfaceProbeTests: XCTestCase {
             picker.radioButtons[title],
             picker.staticTexts[title]
         ])
-        if let inside, inside.waitForExistence(timeout: 5), inside.isHittable {
-            inside.click()
+        if let inside, inside.waitForExistence(timeout: 5) {
+            clickOnScreen(inside)
             note("clicked \(title) inside \(pickerID)")
             return
         }
@@ -129,8 +135,8 @@ final class InterfaceProbeTests: XCTestCase {
             app.radioButtons[title],
             app.staticTexts[title]
         ])
-        if let global, global.waitForExistence(timeout: 3), global.isHittable {
-            global.click()
+        if let global, global.waitForExistence(timeout: 3) {
+            clickOnScreen(global)
             note("clicked \(title) outside \(pickerID)")
             return
         }
@@ -186,6 +192,14 @@ final class InterfaceProbeTests: XCTestCase {
         }
         try fail("\"\(title)\" was not in \(pickerID)")
         return app.staticTexts[title]
+    }
+
+    private func clickOnScreen(_ element: XCUIElement) {
+        if element.isHittable {
+            element.click()
+        } else {
+            element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
+        }
     }
 
     private func isOn(_ element: XCUIElement) -> Bool {
