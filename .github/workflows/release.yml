@@ -27,14 +27,35 @@ jobs:
           cd SSHTunnelManager
           VERSION="${GITHUB_REF_NAME#v}"
           echo "Building version $VERSION (build ${GITHUB_RUN_NUMBER})"
+          # The shared scheme gained a UI-test target in v1.11.3. The same
+          # xcodebuild invocation, still on macos-15 with Xcode 16.4 and still
+          # warning that it would use the arm64 "My Mac" destination, then
+          # compiled BOTH arm64 and x86_64. v1.11.2 (no test target) compiled
+          # arm64 only. ONLY_ACTIVE_ARCH and ARCHS pin the release app back to
+          # that one slice. The runner is unchanged.
           xcodebuild -scheme SSHTunnelManager \
             -configuration Release \
+            -destination 'platform=macOS,arch=arm64' \
             -derivedDataPath build \
             MARKETING_VERSION="$VERSION" \
             CURRENT_PROJECT_VERSION="${GITHUB_RUN_NUMBER}" \
+            ONLY_ACTIVE_ARCH=YES \
+            ARCHS=arm64 \
             CODE_SIGN_IDENTITY="-" \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO
+
+      - name: Reject test bundles and extra slices
+        run: |
+          APP=SSHTunnelManager/build/Build/Products/Release/SSHTunnelManager.app
+          BIN="$APP/Contents/MacOS/SSHTunnelManager"
+          echo "lipo: $(lipo -archs "$BIN")"
+          test "$(lipo -archs "$BIN")" = "arm64"
+          if find "$APP" \( -name '*.xctest' -o -name '*.dSYM' -o -name '*.debug.dylib' \) -print | grep -q .; then
+            echo "Release app contains a UI test bundle or debug symbols"
+            find "$APP" \( -name '*.xctest' -o -name '*.dSYM' -o -name '*.debug.dylib' \) -print
+            exit 1
+          fi
 
       - name: Ad-hoc sign
         run: |

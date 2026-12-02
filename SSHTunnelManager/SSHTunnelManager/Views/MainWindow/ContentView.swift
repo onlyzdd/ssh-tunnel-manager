@@ -70,9 +70,27 @@ struct ContentView: View {
         .padding(.bottom, 4)
     }
 
+    /// List selection is an animated transaction. Applied to the detail form,
+    /// that transaction inserts and removes AppKit rows for the whole editor.
+    /// Changing the selected item must not animate.
+    private var selectionBinding: Binding<UUID?> {
+        Binding(
+            get: { selectedID },
+            set: { setSelection($0) }
+        )
+    }
+
+    private func setSelection(_ id: UUID?) {
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) {
+            selectedID = id
+        }
+    }
+
     private var sidebar: some View {
         VStack(spacing: 0) {
-            TunnelListView(selection: $selectedID)
+            TunnelListView(selection: selectionBinding)
 
             Divider()
 
@@ -100,7 +118,7 @@ struct ContentView: View {
                     if case .tunnel(let tunnel) = item {
                         Button {
                             let clone = tunnelManager.cloneTunnel(tunnel)
-                            selectedID = clone.id
+                            setSelection(clone.id)
                         } label: {
                             Image(systemName: "doc.on.doc")
                         }
@@ -158,39 +176,41 @@ struct ContentView: View {
 
     @ViewBuilder
     private var detail: some View {
-        if let item = selectedItem {
-            switch item {
-            case .tunnel(let tunnel):
-                // A new id replaces the editor. Reusing it would diff the
-                // whole form, then onChange(of: tunnel.id) would reset it.
-                TunnelDetailView(tunnel: tunnel)
-                    .id(tunnel.id)
-            case .divider(let divider):
-                DividerDetailView(divider: divider)
-                    .id(divider.id)
-            }
-        } else {
-            ContentUnavailableView {
-                Label("Nothing Selected", systemImage: "point.3.connected.trianglepath.dotted")
-            } description: {
-                Text("Select a tunnel or divider from the sidebar, or create a new one.")
-            } actions: {
-                Button("Add Tunnel") {
-                    addTunnel()
+        Group {
+            if let item = selectedItem {
+                switch item {
+                case .tunnel(let tunnel):
+                    // One editor for every tunnel. Giving it .id(tunnel.id)
+                    // destroyed the form and started a new route/networksetup
+                    // task on each click, which did not make selection faster.
+                    TunnelDetailView(tunnel: tunnel)
+                case .divider(let divider):
+                    DividerDetailView(divider: divider)
                 }
-                .buttonStyle(.borderedProminent)
-                .accessibilityIdentifier("addTunnelButton")
+            } else {
+                ContentUnavailableView {
+                    Label("Nothing Selected", systemImage: "point.3.connected.trianglepath.dotted")
+                } description: {
+                    Text("Select a tunnel or divider from the sidebar, or create a new one.")
+                } actions: {
+                    Button("Add Tunnel") {
+                        addTunnel()
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("addTunnelButton")
+                }
             }
         }
+        .animation(nil, value: selectedID)
     }
 
     private func addTunnel() {
         tunnelManager.addTunnel(name: AppLanguage.string("New Tunnel"))
-        selectedID = tunnelManager.tunnels.last?.id
+        setSelection(tunnelManager.tunnels.last?.id)
     }
 
     private func deleteSelected(_ item: SidebarItem) {
-        selectedID = nil
+        setSelection(nil)
         switch item {
         case .tunnel(let tunnel):
             tunnelManager.deleteTunnel(tunnel)
@@ -209,10 +229,14 @@ struct DividerDetailView: View {
     @Environment(\.uiLanguage) private var uiLanguage
     @FocusState private var focused: Bool
     @State private var name: String
+    /// Divider the `name` field was loaded from. A sidebar click can move
+    /// focus after `divider` already points at the new row.
+    @State private var loadedID: UUID
 
     init(divider: GroupDivider) {
         self.divider = divider
         self._name = State(initialValue: divider.title)
+        self._loadedID = State(initialValue: divider.id)
     }
 
     var body: some View {
@@ -234,12 +258,22 @@ struct DividerDetailView: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 18)
         .onChange(of: focused) { _, isFocused in
-            // Auto-save when the field loses focus.
-            if !isFocused { save() }
+            // Auto-save when the field loses focus inside this divider.
+            guard !isFocused, loadedID == divider.id, name != divider.title else { return }
+            save()
         }
-        .onChange(of: divider) { _, newValue in
-            // A different divider was selected — load its name.
-            name = newValue.title
+        .onChange(of: divider) { previous, newValue in
+            guard previous.id != newValue.id else { return }
+            if loadedID == previous.id && name != previous.title {
+                tunnelManager.renameDivider(previous.id, title: name)
+            }
+            let loadedTitle = newValue.title
+            name = loadedTitle
+            loadedID = newValue.id
+            DispatchQueue.main.async {
+                guard loadedID == newValue.id, name != loadedTitle else { return }
+                name = loadedTitle
+            }
         }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
