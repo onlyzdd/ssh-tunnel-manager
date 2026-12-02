@@ -25,7 +25,6 @@ struct ContentView: View {
         } detail: {
             detail
         }
-        .navigationTitle("SSH Tunnel Manager")
         .environment(\.uiLanguage, settings.language)
         .environment(\.locale, settings.locale)
         .preferredColorScheme(settings.theme.colorScheme)
