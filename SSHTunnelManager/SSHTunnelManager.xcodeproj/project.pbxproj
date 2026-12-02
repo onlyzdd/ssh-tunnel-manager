@@ -21,6 +21,7 @@
 		A10012 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = B10012; };
 		A10014 /* SSHConfigAliasScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10014; };
 		A10015 /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10015; };
+		A10020 /* InterfaceProbeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10020; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -39,11 +40,20 @@
 		B10012 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		B10014 /* SSHConfigAliasScanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SSHConfigAliasScanner.swift; sourceTree = "<group>"; };
 		B10015 /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettings.swift; sourceTree = "<group>"; };
+		B10020 /* InterfaceProbeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InterfaceProbeTests.swift; sourceTree = "<group>"; };
 		C10001 /* SSHTunnelManager.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SSHTunnelManager.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		C10002 /* SSHTunnelManagerUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SSHTunnelManagerUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		D10001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D10002 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -57,6 +67,7 @@
 			isa = PBXGroup;
 			children = (
 				E10002 /* SSHTunnelManager */,
+				E10011 /* SSHTunnelManagerUITests */,
 				E10003 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -80,6 +91,7 @@
 			isa = PBXGroup;
 			children = (
 				C10001 /* SSHTunnelManager.app */,
+				C10002 /* SSHTunnelManagerUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -147,6 +159,14 @@
 			path = MainWindow;
 			sourceTree = "<group>";
 		};
+		E10011 /* SSHTunnelManagerUITests */ = {
+			isa = PBXGroup;
+			children = (
+				B10020 /* InterfaceProbeTests.swift */,
+			);
+			path = SSHTunnelManagerUITests;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -167,6 +187,23 @@
 			productReference = C10001 /* SSHTunnelManager.app */;
 			productType = "com.apple.product-type.application";
 		};
+		F10010 /* SSHTunnelManagerUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = G10009 /* Build configuration list for PBXNativeTarget "SSHTunnelManagerUITests" */;
+			buildPhases = (
+				F10011 /* Sources */,
+				D10002 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				I10001 /* PBXTargetDependency */,
+			);
+			name = SSHTunnelManagerUITests;
+			productName = SSHTunnelManagerUITests;
+			productReference = C10002 /* SSHTunnelManagerUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -179,6 +216,10 @@
 				TargetAttributes = {
 					F10001 = {
 						CreatedOnToolsVersion = 15.0;
+					};
+					F10010 = {
+						CreatedOnToolsVersion = 15.0;
+						TestTargetID = F10001;
 					};
 				};
 			};
@@ -197,6 +238,7 @@
 			projectRoot = "";
 			targets = (
 				F10001 /* SSHTunnelManager */,
+				F10010 /* SSHTunnelManagerUITests */,
 			);
 		};
 /* End PBXProject section */
@@ -233,7 +275,33 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		F10011 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A10020 /* InterfaceProbeTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXContainerItemProxy section */
+		I10002 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = H10001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = F10001;
+			remoteInfo = SSHTunnelManager;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXTargetDependency section */
+		I10001 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = F10001 /* SSHTunnelManager */;
+			targetProxy = I10002 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		G10002 /* Debug */ = {
@@ -408,6 +476,38 @@
 			};
 			name = Release;
 		};
+		G10007 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.0fuz.SSHTunnelManagerUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_VERSION = 5.0;
+				TEST_TARGET_NAME = SSHTunnelManager;
+			};
+			name = Debug;
+		};
+		G10008 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.0fuz.SSHTunnelManagerUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_VERSION = 5.0;
+				TEST_TARGET_NAME = SSHTunnelManager;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -425,6 +525,15 @@
 			buildConfigurations = (
 				G10005 /* Debug */,
 				G10006 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		G10009 /* Build configuration list for PBXNativeTarget "SSHTunnelManagerUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				G10007 /* Debug */,
+				G10008 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

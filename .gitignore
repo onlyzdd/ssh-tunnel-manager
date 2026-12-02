@@ -19,6 +19,7 @@ DerivedData/
 # Build artifacts
 *.dmg
 dist/
+ui-probe-screenshots/
 
 # JetBrains
 .idea/
