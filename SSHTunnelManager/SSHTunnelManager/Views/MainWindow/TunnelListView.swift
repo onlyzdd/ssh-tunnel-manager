@@ -1,8 +1,9 @@
 import SwiftUI
 
 @MainActor
-struct TunnelListView: View {
+struct TunnelListView: View, AppLocalized {
     @Environment(TunnelManager.self) private var tunnelManager
+    @Environment(AppSettings.self) var settings
     @Binding var selection: UUID?
 
     var body: some View {
@@ -16,14 +17,14 @@ struct TunnelListView: View {
                             Button {
                                 tunnelManager.moveItemUp(id: tunnel.id)
                             } label: {
-                                Label("Move Up", systemImage: "arrow.up")
+                                Label(t("Move Up"), systemImage: "arrow.up")
                             }
                             .disabled(!tunnelManager.canMoveUp(id: tunnel.id))
 
                             Button {
                                 tunnelManager.moveItemDown(id: tunnel.id)
                             } label: {
-                                Label("Move Down", systemImage: "arrow.down")
+                                Label(t("Move Down"), systemImage: "arrow.down")
                             }
                             .disabled(!tunnelManager.canMoveDown(id: tunnel.id))
 
@@ -33,14 +34,14 @@ struct TunnelListView: View {
                                 let clone = tunnelManager.cloneTunnel(tunnel)
                                 selection = clone.id
                             } label: {
-                                Label("Clone", systemImage: "doc.on.doc")
+                                Label(t("Clone"), systemImage: "doc.on.doc")
                             }
 
                             Button {
                                 let divider = tunnelManager.addDivider(after: tunnel.id)
                                 selection = divider.id
                             } label: {
-                                Label("Add Divider Below", systemImage: "rectangle.dashed")
+                                Label(t("Add Divider Below"), systemImage: "rectangle.dashed")
                             }
 
                             Divider()
@@ -49,7 +50,7 @@ struct TunnelListView: View {
                                 if selection == tunnel.id { selection = nil }
                                 tunnelManager.deleteTunnel(tunnel)
                             } label: {
-                                Label("Delete", systemImage: "trash")
+                                Label(t("Delete"), systemImage: "trash")
                             }
                         }
                 case .divider(let divider):
@@ -59,14 +60,14 @@ struct TunnelListView: View {
                             Button {
                                 tunnelManager.moveItemUp(id: divider.id)
                             } label: {
-                                Label("Move Up", systemImage: "arrow.up")
+                                Label(t("Move Up"), systemImage: "arrow.up")
                             }
                             .disabled(!tunnelManager.canMoveUp(id: divider.id))
 
                             Button {
                                 tunnelManager.moveItemDown(id: divider.id)
                             } label: {
-                                Label("Move Down", systemImage: "arrow.down")
+                                Label(t("Move Down"), systemImage: "arrow.down")
                             }
                             .disabled(!tunnelManager.canMoveDown(id: divider.id))
 
@@ -76,7 +77,7 @@ struct TunnelListView: View {
                                 if selection == divider.id { selection = nil }
                                 tunnelManager.deleteDivider(divider.id)
                             } label: {
-                                Label("Delete Divider", systemImage: "trash")
+                                Label(t("Delete Divider"), systemImage: "trash")
                             }
                         }
                 }
@@ -93,17 +94,17 @@ struct TunnelListView: View {
                 } label: {
                     Image(systemName: "rectangle.dashed")
                 }
-                .help("Add a group divider")
+                .help(t("Add a group divider"))
             }
 
             ToolbarItem(placement: .primaryAction) {
                 Button {
-                    tunnelManager.addTunnel()
+                    tunnelManager.addTunnel(name: t("New Tunnel"))
                     selection = tunnelManager.tunnels.last?.id
                 } label: {
                     Image(systemName: "plus")
                 }
-                .help("Add new tunnel")
+                .help(t("Add new tunnel"))
             }
         }
     }
@@ -162,7 +163,8 @@ struct TunnelRow: View {
 /// A standalone group divider row. Select it to edit its name in the detail
 /// pane; reorder it with the ↑↓ buttons or by dragging.
 @MainActor
-struct DividerRow: View {
+struct DividerRow: View, AppLocalized {
+    @Environment(AppSettings.self) var settings
     let divider: GroupDivider
 
     var body: some View {
@@ -172,7 +174,7 @@ struct DividerRow: View {
                 .foregroundStyle(.tertiary)
 
             if divider.title.isEmpty {
-                Text("New group")
+                Text(t("New group"))
                     .font(.caption2)
                     .italic()
                     .foregroundStyle(.tertiary)
@@ -195,5 +197,6 @@ struct DividerRow: View {
 #Preview {
     TunnelListView(selection: .constant(nil))
         .environment(TunnelManager())
+        .environment(AppSettings())
         .frame(width: 250)
 }

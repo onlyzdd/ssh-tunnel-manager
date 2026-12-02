@@ -8,8 +8,9 @@ private let logger = Logger(
 )
 
 @MainActor
-struct ContentView: View {
+struct ContentView: View, AppLocalized {
     @Environment(TunnelManager.self) private var tunnelManager
+    @Environment(AppSettings.self) var settings
     @State private var selectedID: UUID?
     @State private var showPreferences = false
 
@@ -19,107 +20,158 @@ struct ContentView: View {
     }
 
     var body: some View {
-        NavigationSplitView {
-            VStack(spacing: 0) {
-                TunnelListView(selection: $selectedID)
+        VStack(spacing: 0) {
+            appearanceBar
 
-                Divider()
+            NavigationSplitView {
+                sidebar
+            } detail: {
+                detail
+            }
+        }
+        .preferredColorScheme(settings.theme.colorScheme)
+    }
 
-                // Action bar for the selected item (tunnel or divider)
-                if let item = selectedItem {
-                    HStack(spacing: 12) {
-                        Button {
-                            tunnelManager.moveItemUp(id: item.id)
-                        } label: {
-                            Image(systemName: "arrow.up")
-                        }
-                        .disabled(!tunnelManager.canMoveUp(id: item.id))
-                        .help("Move Up")
+    /// Language and theme sit above the tunnel list so either switch is one click
+    /// and the window updates before the popover or a relaunch.
+    private var appearanceBar: some View {
+        HStack(spacing: 12) {
+            Text(t("SSH Tunnel Manager"))
+                .font(.headline)
 
-                        Button {
-                            tunnelManager.moveItemDown(id: item.id)
-                        } label: {
-                            Image(systemName: "arrow.down")
-                        }
-                        .disabled(!tunnelManager.canMoveDown(id: item.id))
-                        .help("Move Down")
+            Spacer(minLength: 16)
 
-                        Divider()
-                            .frame(height: 16)
+            Picker(t("Language"), selection: Bindable(settings).language) {
+                ForEach(AppLanguage.allCases) { language in
+                    Text(language.controlTitle).tag(language)
+                }
+            }
+            .pickerStyle(.segmented)
+            .frame(width: 168)
+            .labelsHidden()
+            .accessibilityLabel(t("Language"))
 
-                        if case .tunnel(let tunnel) = item {
-                            Button {
-                                let clone = tunnelManager.cloneTunnel(tunnel)
-                                selectedID = clone.id
-                            } label: {
-                                Image(systemName: "doc.on.doc")
-                            }
-                            .help("Clone")
-                        }
+            Picker(t("Theme"), selection: Bindable(settings).theme) {
+                Text(t("Light")).tag(AppTheme.light)
+                Text(t("Dark")).tag(AppTheme.dark)
+            }
+            .pickerStyle(.segmented)
+            .frame(width: 148)
+            .labelsHidden()
+            .accessibilityLabel(t("Theme"))
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .background(.bar)
+    }
 
-                        Spacer()
+    private var sidebar: some View {
+        VStack(spacing: 0) {
+            TunnelListView(selection: $selectedID)
 
-                        Button(role: .destructive) {
-                            deleteSelected(item)
-                        } label: {
-                            Image(systemName: "trash")
-                        }
-                        .help("Delete")
+            Divider()
+
+            if let item = selectedItem {
+                HStack(spacing: 12) {
+                    Button {
+                        tunnelManager.moveItemUp(id: item.id)
+                    } label: {
+                        Image(systemName: "arrow.up")
                     }
-                    .buttonStyle(.borderless)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
+                    .disabled(!tunnelManager.canMoveUp(id: item.id))
+                    .help(t("Move Up"))
+
+                    Button {
+                        tunnelManager.moveItemDown(id: item.id)
+                    } label: {
+                        Image(systemName: "arrow.down")
+                    }
+                    .disabled(!tunnelManager.canMoveDown(id: item.id))
+                    .help(t("Move Down"))
 
                     Divider()
-                }
+                        .frame(height: 16)
 
-                HStack {
-                    Button {
-                        showPreferences.toggle()
-                    } label: {
-                        Label("Preferences", systemImage: "gearshape")
-                            .font(.caption)
-                    }
-                    .buttonStyle(.borderless)
-                    .popover(isPresented: $showPreferences, arrowEdge: .bottom) {
-                        AppPreferencesView()
+                    if case .tunnel(let tunnel) = item {
+                        Button {
+                            let clone = tunnelManager.cloneTunnel(tunnel)
+                            selectedID = clone.id
+                        } label: {
+                            Image(systemName: "doc.on.doc")
+                        }
+                        .help(t("Clone"))
                     }
 
                     Spacer()
 
-                    if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String {
-                        Text("v\(version)")
-                            .font(.caption)
-                            .foregroundStyle(.tertiary)
+                    Button(role: .destructive) {
+                        deleteSelected(item)
+                    } label: {
+                        Image(systemName: "trash")
                     }
+                    .help(t("Delete"))
                 }
+                .buttonStyle(.borderless)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
+
+                Divider()
             }
-            .navigationSplitViewColumnWidth(min: 200, ideal: 250, max: 350)
-        } detail: {
-            if let item = selectedItem {
-                switch item {
-                case .tunnel(let tunnel):
-                    TunnelDetailView(tunnel: tunnel)
-                case .divider(let divider):
-                    DividerDetailView(divider: divider)
-                        .id(divider.id)
+
+            HStack {
+                Button {
+                    showPreferences.toggle()
+                } label: {
+                    Label(t("Preferences"), systemImage: "gearshape")
+                        .font(.caption)
                 }
-            } else {
-                ContentUnavailableView {
-                    Label("Nothing Selected", systemImage: "point.3.connected.trianglepath.dotted")
-                } description: {
-                    Text("Select a tunnel or divider from the sidebar, or create a new one.")
-                } actions: {
-                    Button("Add Tunnel") {
-                        tunnelManager.addTunnel()
-                        selectedID = tunnelManager.tunnels.last?.id
-                    }
-                    .buttonStyle(.borderedProminent)
+                .buttonStyle(.borderless)
+                .popover(isPresented: $showPreferences, arrowEdge: .bottom) {
+                    AppPreferencesView()
+                        .preferredColorScheme(settings.theme.colorScheme)
                 }
+
+                Spacer()
+
+                if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String {
+                    Text(t("v\(version)"))
+                        .font(.caption)
+                        .foregroundStyle(.tertiary)
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+        }
+        .navigationSplitViewColumnWidth(min: 220, ideal: 250, max: 320)
+    }
+
+    @ViewBuilder
+    private var detail: some View {
+        if let item = selectedItem {
+            switch item {
+            case .tunnel(let tunnel):
+                TunnelDetailView(tunnel: tunnel)
+            case .divider(let divider):
+                DividerDetailView(divider: divider)
+                    .id(divider.id)
+            }
+        } else {
+            ContentUnavailableView {
+                Label(t("Nothing Selected"), systemImage: "point.3.connected.trianglepath.dotted")
+            } description: {
+                Text(t("Select a tunnel or divider from the sidebar, or create a new one."))
+            } actions: {
+                Button(t("Add Tunnel")) {
+                    addTunnel()
+                }
+                .buttonStyle(.borderedProminent)
             }
         }
+    }
+
+    private func addTunnel() {
+        tunnelManager.addTunnel(name: t("New Tunnel"))
+        selectedID = tunnelManager.tunnels.last?.id
     }
 
     private func deleteSelected(_ item: SidebarItem) {
@@ -136,9 +188,10 @@ struct ContentView: View {
 /// Detail pane for a group divider — a single name field with the same
 /// focus/auto-save behavior as the tunnel editor.
 @MainActor
-struct DividerDetailView: View {
+struct DividerDetailView: View, AppLocalized {
     let divider: GroupDivider
     @Environment(TunnelManager.self) private var tunnelManager
+    @Environment(AppSettings.self) var settings
     @FocusState private var focused: Bool
     @State private var name: String
 
@@ -150,14 +203,14 @@ struct DividerDetailView: View {
     var body: some View {
         Form {
             Section {
-                TextField("Group name", text: $name)
+                TextField(t("Group name"), text: $name)
                     .textFieldStyle(.roundedBorder)
                     .focused($focused)
                     .onSubmit { save() }
             } header: {
-                Text("Group")
+                Text(t("Group"))
             } footer: {
-                Text("Shown as a divider in the sidebar and as a section with a master toggle in the menu bar. Leave empty for an unnamed divider.")
+                Text(t("Shown as a divider in the sidebar and as a section with a master toggle in the menu bar. Leave empty for an unnamed divider."))
             }
         }
         .formStyle(.grouped)
@@ -174,7 +227,7 @@ struct DividerDetailView: View {
         }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button("Save") { save() }
+                Button(t("Save")) { save() }
                     .disabled(name == divider.title)
             }
         }
@@ -189,17 +242,18 @@ struct DividerDetailView: View {
 /// App-level preferences shown in a popover from the sidebar footer, so the
 /// always-visible UI stays a single button instead of a row of checkboxes.
 @MainActor
-struct AppPreferencesView: View {
+struct AppPreferencesView: View, AppLocalized {
+    @Environment(AppSettings.self) var settings
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
     @State private var soundsEnabled = TunnelSound.isEnabled
     @State private var notificationsEnabled = TunnelNotification.isEnabled
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Preferences")
+            Text(t("Preferences"))
                 .font(.headline)
 
-            Toggle("Launch at Login", isOn: $launchAtLogin)
+            Toggle(t("Launch at Login"), isOn: $launchAtLogin)
                 .onChange(of: launchAtLogin) { _, newValue in
                     do {
                         if newValue {
@@ -215,12 +269,12 @@ struct AppPreferencesView: View {
 
             Divider()
 
-            Toggle("Play a sound on connect / disconnect", isOn: $soundsEnabled)
+            Toggle(t("Play a sound on connect / disconnect"), isOn: $soundsEnabled)
                 .onChange(of: soundsEnabled) { _, newValue in
                     TunnelSound.isEnabled = newValue
                 }
 
-            Toggle("Show a notification on connect / disconnect", isOn: $notificationsEnabled)
+            Toggle(t("Show a notification on connect / disconnect"), isOn: $notificationsEnabled)
                 .onChange(of: notificationsEnabled) { _, newValue in
                     TunnelNotification.isEnabled = newValue
                     if newValue {
@@ -238,4 +292,5 @@ struct AppPreferencesView: View {
 #Preview {
     ContentView()
         .environment(TunnelManager())
+        .environment(AppSettings())
 }

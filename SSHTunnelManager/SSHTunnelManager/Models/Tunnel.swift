@@ -123,7 +123,7 @@ struct Tunnel: Identifiable, Codable, Hashable {
         portMappings: [PortMapping] = [PortMapping()],
         identityFile: String? = nil,
         autoConnect: Bool = false,
-        useAlias: Bool = false,
+        useAlias: Bool = true,
         connectTimeout: Int? = nil,
         serverAliveInterval: Int? = nil,
         serverAliveCountMax: Int? = nil,
@@ -197,6 +197,7 @@ struct Tunnel: Identifiable, Codable, Hashable {
         port = try container.decode(Int.self, forKey: .port)
         identityFile = try container.decodeIfPresent(String.self, forKey: .identityFile)
         autoConnect = try container.decode(Bool.self, forKey: .autoConnect)
+        // Configs written before the alias default omit this key and were host mode.
         useAlias = try container.decodeIfPresent(Bool.self, forKey: .useAlias) ?? false
         // Absent in older configs — nil keeps the previous hardcoded behavior.
         connectTimeout = try container.decodeIfPresent(Int.self, forKey: .connectTimeout)
