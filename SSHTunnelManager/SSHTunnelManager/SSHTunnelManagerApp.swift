@@ -6,35 +6,52 @@ import UserNotifications
 struct SSHTunnelManagerApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
 
-    var body: some Scene {
-        // Menu Bar
-        MenuBarExtra {
-            MenuBarView()
-                .environment(appDelegate.tunnelManager)
-                .environment(appDelegate.settings)
-        } label: {
-            Image(systemName: "point.3.connected.trianglepath.dotted")
-        }
-        .menuBarExtraStyle(.window)
+    /// Set only by the macOS UI probe. The shipping app stays a menu-bar accessory.
+    static var isUIProbe: Bool {
+        ProcessInfo.processInfo.environment["SSH_TUNNEL_UI_PROBE"] == "1"
+    }
 
-        // Main Settings Window
-        Window("SSH Tunnel Manager", id: "main") {
-            ContentView()
-                .environment(appDelegate.tunnelManager)
-                .environment(appDelegate.settings)
-                .frame(minWidth: 720, minHeight: 460)
-        }
-        .windowStyle(.automatic)
-        .windowResizability(.contentSize)
-        .defaultSize(width: 800, height: 600)
-        .commands {
-            CommandGroup(replacing: .newItem) {
-                Button("New Tunnel") {
-                    appDelegate.tunnelManager.addTunnel(name: AppLanguage.string("New Tunnel"))
+    var body: some Scene {
+        if Self.isUIProbe {
+            // A normal window, shown at launch, so XCUITest can click it.
+            WindowGroup("SSH Tunnel Manager") {
+                mainContent
+            }
+            .windowStyle(.automatic)
+            .windowResizability(.contentSize)
+            .defaultSize(width: 800, height: 600)
+        } else {
+            MenuBarExtra {
+                MenuBarView()
+                    .environment(appDelegate.tunnelManager)
+                    .environment(appDelegate.settings)
+            } label: {
+                Image(systemName: "point.3.connected.trianglepath.dotted")
+            }
+            .menuBarExtraStyle(.window)
+
+            Window("SSH Tunnel Manager", id: "main") {
+                mainContent
+            }
+            .windowStyle(.automatic)
+            .windowResizability(.contentSize)
+            .defaultSize(width: 800, height: 600)
+            .commands {
+                CommandGroup(replacing: .newItem) {
+                    Button("New Tunnel") {
+                        appDelegate.tunnelManager.addTunnel(name: AppLanguage.string("New Tunnel"))
+                    }
+                    .keyboardShortcut("n", modifiers: .command)
                 }
-                .keyboardShortcut("n", modifiers: .command)
             }
         }
+    }
+
+    private var mainContent: some View {
+        ContentView()
+            .environment(appDelegate.tunnelManager)
+            .environment(appDelegate.settings)
+            .frame(minWidth: 720, minHeight: 460)
     }
 }
 
@@ -44,8 +61,20 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, UNUserNoti
     let settings = AppSettings()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        // Make app accessory - no dock icon, proper focus handling
-        NSApp.setActivationPolicy(.accessory)
+        if SSHTunnelManagerApp.isUIProbe {
+            // The probe needs a regular app so the test can click the window.
+            // Shipping launches stay accessory (no Dock icon).
+            NSApp.setActivationPolicy(.regular)
+            NSApp.activate(ignoringOtherApps: true)
+            Task { @MainActor in
+                for window in NSApp.windows where window.canBecomeKey {
+                    window.makeKeyAndOrderFront(nil)
+                }
+            }
+        } else {
+            // Make app accessory - no dock icon, proper focus handling
+            NSApp.setActivationPolicy(.accessory)
+        }
         // Disable Sudden Termination - ensures cleanup handlers run
         ProcessInfo.processInfo.disableSuddenTermination()
 

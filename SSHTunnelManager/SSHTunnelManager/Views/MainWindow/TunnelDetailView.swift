@@ -219,6 +219,7 @@ struct TunnelDetailView: View {
                     Text("Host").tag(false)
                 }
                 .pickerStyle(.segmented)
+                .accessibilityIdentifier("modePicker")
 
                 if editedTunnel.useAlias {
                     LabeledContent("Alias") {

@@ -49,6 +49,7 @@ struct ContentView: View {
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
+                .accessibilityIdentifier("languagePicker")
             }
 
             VStack(alignment: .leading, spacing: 6) {
@@ -61,6 +62,7 @@ struct ContentView: View {
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
+                .accessibilityIdentifier("themePicker")
             }
         }
         .padding(.horizontal, 12)
@@ -174,6 +176,7 @@ struct ContentView: View {
                     addTunnel()
                 }
                 .buttonStyle(.borderedProminent)
+                .accessibilityIdentifier("addTunnelButton")
             }
         }
     }
