@@ -185,6 +185,9 @@ class TunnelManager {
     private var lastErrors: [UUID: String] = [:] // Why each tunnel last failed/dropped — sticky until it establishes or is stopped
     private let configStore = ConfigStore()
     private var reconnectTask: Task<Void, Never>?
+    /// Bumped when import replaces the list, so an open editor drops its draft
+    /// instead of writing that draft back over the imported file.
+    private(set) var configurationEpoch = 0
 
     init() {
         // Kill any orphaned processes from previous session
@@ -270,6 +273,50 @@ class TunnelManager {
 
     func saveTunnels() async {
         await configStore.save(items)
+    }
+
+    /// Replace the sidebar list with an imported file. Active tunnels follow
+    /// the same rules as `updateTunnel` and `deleteTunnel`: unchanged
+    /// connections stay up, changed connections restart, and tunnels the file
+    /// does not contain are disconnected. Tunnels that were not running,
+    /// including new ones, are not started.
+    func applyImportedConfiguration(_ imported: [SidebarItem]) {
+        let activeIDs = Set(tunnels.compactMap { tunnel -> UUID? in
+            let active = shouldBeConnected.contains(tunnel.id) || processIDs[tunnel.id] != nil
+            return active ? tunnel.id : nil
+        })
+        let plan = TunnelConfigFile.plan(current: items, imported: imported, activeIDs: activeIDs)
+        guard plan.items != items || !plan.disconnect.isEmpty else { return }
+
+        for tunnel in plan.disconnect {
+            disconnect(tunnel: tunnel)
+        }
+
+        var importedByID: [UUID: Tunnel] = [:]
+        for tunnel in imported.tunnels {
+            importedByID[tunnel.id] = tunnel
+        }
+        for tunnel in tunnels {
+            guard let incoming = importedByID[tunnel.id] else {
+                connectionStatus.removeValue(forKey: tunnel.id)
+                lastErrors.removeValue(forKey: tunnel.id)
+                continue
+            }
+            guard !tunnel.hasSameConnection(as: incoming) else { continue }
+            lastErrors.removeValue(forKey: tunnel.id)
+            if !activeIDs.contains(tunnel.id) {
+                connectionStatus[tunnel.id] = .disconnected
+            }
+        }
+
+        items = plan.items
+        configurationEpoch += 1
+        Task { await saveTunnels() }
+
+        for id in plan.restartIDs {
+            guard let tunnel = tunnels.first(where: { $0.id == id }) else { continue }
+            connect(tunnel: tunnel)
+        }
     }
 
     private func autoConnectTunnels() {

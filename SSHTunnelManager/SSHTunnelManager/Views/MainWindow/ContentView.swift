@@ -1,5 +1,7 @@
 import SwiftUI
+import AppKit
 import ServiceManagement
+import UniformTypeIdentifiers
 import os
 
 private let logger = Logger(
@@ -13,6 +15,9 @@ struct ContentView: View {
     @Environment(AppSettings.self) var settings
     @State private var selectedID: UUID?
     @State private var showPreferences = false
+    @State private var pendingImport: [SidebarItem]?
+    @State private var showReplaceConfirm = false
+    @State private var configAlert: ConfigAlert?
 
     private var selectedItem: SidebarItem? {
         guard let id = selectedID else { return nil }
@@ -31,6 +36,37 @@ struct ContentView: View {
         .onAppear { settings.refreshVisibleChrome() }
         .onChange(of: settings.language) { _, _ in
             settings.refreshVisibleChrome()
+        }
+        .confirmationDialog(
+            "Replace the current configuration?",
+            isPresented: $showReplaceConfirm,
+            titleVisibility: .visible
+        ) {
+            Button("Import", role: .destructive) {
+                let imported = pendingImport
+                pendingImport = nil
+                if let imported {
+                    applyImported(imported)
+                }
+            }
+            Button("Cancel", role: .cancel) {
+                pendingImport = nil
+            }
+        } message: {
+            Text("This replaces every tunnel and group with the file. A running tunnel stays connected when its connection settings are unchanged. It is disconnected when it is missing from the file, and restarted when its connection settings changed. Tunnels that were not running are not started.")
+        }
+        .alert(
+            "Configuration",
+            isPresented: Binding(
+                get: { configAlert != nil },
+                set: { if !$0 { configAlert = nil } }
+            )
+        ) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            if let configAlert {
+                Text(configAlert.message)
+            }
         }
     }
 
@@ -68,6 +104,38 @@ struct ContentView: View {
         .padding(.horizontal, 12)
         .padding(.top, 14)
         .padding(.bottom, 4)
+    }
+
+    /// Import and export use the same JSON file the app saves on its own.
+    private var configurationControls: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Configuration")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            HStack(spacing: 8) {
+                Button {
+                    beginImport()
+                } label: {
+                    Label("Import", systemImage: "square.and.arrow.down")
+                        .font(.caption)
+                }
+                .buttonStyle(.borderless)
+                .accessibilityIdentifier("importConfigButton")
+                .help("Import configuration")
+
+                Button {
+                    beginExport()
+                } label: {
+                    Label("Export", systemImage: "square.and.arrow.up")
+                        .font(.caption)
+                }
+                .buttonStyle(.borderless)
+                .accessibilityIdentifier("exportConfigButton")
+                .help("Export configuration")
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
     }
 
     /// List selection is an animated transaction. Applied to the detail form,
@@ -145,6 +213,10 @@ struct ContentView: View {
 
             Divider()
 
+            configurationControls
+
+            Divider()
+
             HStack {
                 Button {
                     showPreferences.toggle()
@@ -218,6 +290,147 @@ struct ContentView: View {
             tunnelManager.deleteDivider(divider.id)
         }
     }
+
+    private func beginExport() {
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.json]
+        panel.canCreateDirectories = true
+        panel.isExtensionHidden = false
+        panel.nameFieldStringValue = TunnelConfigFile.filename
+        panel.title = String(localized: "Export configuration")
+        panel.prompt = String(localized: "Export")
+
+        // The panel returns after this button action, so a focused editor can
+        // auto-save before we encode. Encode here, not before the panel.
+        present(panel) { response in
+            guard response == .OK, let url = panel.url else { return }
+            let accessing = url.startAccessingSecurityScopedResource()
+            defer { if accessing { url.stopAccessingSecurityScopedResource() } }
+            do {
+                let data = try TunnelConfigFile.encode(self.tunnelManager.items)
+                try data.write(to: url, options: .atomic)
+            } catch {
+                self.configAlert = .exportFailed
+            }
+        }
+    }
+
+    private func beginImport() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.json]
+        panel.allowsOtherFileTypes = true
+        panel.allowsMultipleSelection = false
+        panel.canChooseDirectories = false
+        panel.canChooseFiles = true
+        panel.title = String(localized: "Import configuration")
+        panel.prompt = String(localized: "Import")
+
+        present(panel) { response in
+            guard response == .OK, let url = panel.url else { return }
+            self.handleImport(Self.loadImportFile(at: url))
+        }
+    }
+
+    /// AppKit calls the panel handler on the main thread. Hop explicitly so the
+    /// read happens after the click that opened the panel has finished saving.
+    private func present(_ panel: NSSavePanel, completion: @escaping (NSApplication.ModalResponse) -> Void) {
+        let wrapped: (NSApplication.ModalResponse) -> Void = { response in
+            DispatchQueue.main.async {
+                completion(response)
+            }
+        }
+        if let window = Self.hostWindow() {
+            panel.beginSheetModal(for: window, completionHandler: wrapped)
+        } else {
+            panel.begin(completionHandler: wrapped)
+        }
+    }
+
+    private static func hostWindow() -> NSWindow? {
+        if let key = NSApp.keyWindow, key.canBecomeMain { return key }
+        if let main = NSApp.mainWindow { return main }
+        return NSApp.windows.first { $0.canBecomeMain && $0.isVisible }
+    }
+
+    /// Read and decode only. A failure leaves the current list untouched.
+    private static func loadImportFile(at url: URL) -> ImportOutcome {
+        let accessing = url.startAccessingSecurityScopedResource()
+        defer { if accessing { url.stopAccessingSecurityScopedResource() } }
+        let data: Data
+        do {
+            data = try Data(contentsOf: url)
+        } catch {
+            return .unreadable
+        }
+        let items: [SidebarItem]
+        do {
+            items = try TunnelConfigFile.decode(data)
+        } catch {
+            return .invalid
+        }
+        do {
+            try TunnelConfigFile.validateUniqueIDs(items)
+        } catch {
+            return .duplicateIDs
+        }
+        return .ready(items)
+    }
+
+    private func handleImport(_ outcome: ImportOutcome) {
+        switch outcome {
+        case .ready(let items):
+            if items == tunnelManager.items {
+                return
+            }
+            if tunnelManager.items.isEmpty {
+                applyImported(items)
+            } else {
+                pendingImport = items
+                showReplaceConfirm = true
+            }
+        case .invalid:
+            configAlert = .invalid
+        case .duplicateIDs:
+            configAlert = .duplicateIDs
+        case .unreadable:
+            configAlert = .unreadable
+        }
+    }
+
+    private func applyImported(_ imported: [SidebarItem]) {
+        let ids = Set(imported.map(\.id))
+        if let selectedID, !ids.contains(selectedID) {
+            setSelection(nil)
+        }
+        tunnelManager.applyImportedConfiguration(imported)
+    }
+}
+
+private enum ImportOutcome {
+    case ready([SidebarItem])
+    case invalid
+    case duplicateIDs
+    case unreadable
+}
+
+private enum ConfigAlert {
+    case invalid
+    case duplicateIDs
+    case unreadable
+    case exportFailed
+
+    var message: LocalizedStringKey {
+        switch self {
+        case .invalid:
+            return "The file isn’t a tunnel configuration. The current configuration was not changed."
+        case .duplicateIDs:
+            return "The file contains more than one entry with the same id. The current configuration was not changed."
+        case .unreadable:
+            return "Couldn’t read the configuration file. The current configuration was not changed."
+        case .exportFailed:
+            return "Couldn’t export the configuration file."
+        }
+    }
 }
 
 /// Detail pane for a group divider — a single name field with the same
@@ -232,6 +445,9 @@ struct DividerDetailView: View {
     /// Divider the `name` field was loaded from. A sidebar click can move
     /// focus after `divider` already points at the new row.
     @State private var loadedID: UUID
+    /// Epoch of the configuration this draft was loaded from. Import bumps it
+    /// so a stale name is not written back over the file.
+    @State private var loadedEpoch = 0
 
     init(divider: GroupDivider) {
         self.divider = divider
@@ -241,6 +457,7 @@ struct DividerDetailView: View {
 
     var body: some View {
         let _ = uiLanguage
+        let _ = tunnelManager.configurationEpoch
         Form {
             Section {
                 TextField("Group name", text: $name)
@@ -257,19 +474,30 @@ struct DividerDetailView: View {
         .scrollContentBackground(.hidden)
         .padding(.horizontal, 12)
         .padding(.vertical, 18)
+        .onAppear {
+            loadedEpoch = tunnelManager.configurationEpoch
+        }
         .onChange(of: focused) { _, isFocused in
             // Auto-save when the field loses focus inside this divider.
             guard !isFocused, loadedID == divider.id, name != divider.title else { return }
             save()
         }
+        .onChange(of: tunnelManager.configurationEpoch) { _, epoch in
+            guard epoch != loadedEpoch else { return }
+            loadedEpoch = epoch
+            guard loadedID == divider.id else { return }
+            name = divider.title
+        }
         .onChange(of: divider) { previous, newValue in
             guard previous.id != newValue.id else { return }
-            if loadedID == previous.id && name != previous.title {
+            if tunnelManager.configurationEpoch == loadedEpoch,
+               loadedID == previous.id && name != previous.title {
                 tunnelManager.renameDivider(previous.id, title: name)
             }
             let loadedTitle = newValue.title
             name = loadedTitle
             loadedID = newValue.id
+            loadedEpoch = tunnelManager.configurationEpoch
             DispatchQueue.main.async {
                 guard loadedID == newValue.id, name != loadedTitle else { return }
                 name = loadedTitle
@@ -284,6 +512,7 @@ struct DividerDetailView: View {
     }
 
     private func save() {
+        guard tunnelManager.configurationEpoch == loadedEpoch else { return }
         guard name != divider.title else { return }
         tunnelManager.renameDivider(divider.id, title: name)
     }
