@@ -30,6 +30,7 @@ struct ContentView: View {
         } detail: {
             detail
         }
+        .modifier(DropMovingWindowTitle())
         .environment(\.uiLanguage, settings.language)
         .environment(\.locale, settings.locale)
         .preferredColorScheme(settings.theme.colorScheme)
@@ -70,8 +71,8 @@ struct ContentView: View {
         }
     }
 
-    /// Stacked under the tunnel list. The window title is the only name,
-    /// and each control has its own caption instead of sharing one bar.
+    /// Stacked under the tunnel list. Each control has its own caption
+    /// instead of sharing one bar.
     private var appearanceControls: some View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 6) {
@@ -429,6 +430,73 @@ private enum ConfigAlert {
             return "Couldn’t read the configuration file. The current configuration was not changed."
         case .exportFailed:
             return "Couldn’t export the configuration file."
+        }
+    }
+}
+
+/// The split view draws "SSH Tunnel Manager" in the same toolbar as the
+/// detail. Choosing another row rebuilds that toolbar, because the Save
+/// button belongs to the editor, and the title jumps, squeezes, and follows
+/// the detail. The selection transaction already has animations disabled, and
+/// that does not pin this title, so a softer curve would still move.
+/// Remove it. The title bar stays, and `window.title` is still set for the
+/// Window menu and the UI probe.
+private struct DropMovingWindowTitle: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(macOS 15.0, *) {
+            content.toolbar(removing: .title)
+        } else {
+            content.background {
+                LegacySplitTitleHider()
+                    .frame(width: 0, height: 0)
+                    .accessibilityHidden(true)
+            }
+        }
+    }
+}
+
+/// macOS 14 has no `toolbar(removing:)`. Hide the title text the split view
+/// animates. Do not touch the title bar, the toolbar buttons, or `window.title`.
+private struct LegacySplitTitleHider: NSViewRepresentable {
+    func makeNSView(context: Context) -> TitleHiderView {
+        TitleHiderView()
+    }
+
+    func updateNSView(_ nsView: TitleHiderView, context: Context) {
+        nsView.hideTitle()
+        // SwiftUI puts the title back while it rebuilds the detail toolbar,
+        // after this update. Hide it on the next turn, once per selection.
+        nsView.scheduleHide()
+    }
+
+    final class TitleHiderView: NSView {
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            hideTitle()
+        }
+
+        func scheduleHide() {
+            NSObject.cancelPreviousPerformRequests(
+                withTarget: self,
+                selector: #selector(hideTitleSoon),
+                object: nil
+            )
+            perform(#selector(hideTitleSoon), with: nil, afterDelay: 0)
+        }
+
+        @objc private func hideTitleSoon() {
+            hideTitle()
+        }
+
+        func hideTitle() {
+            guard let window, window.titleVisibility != .hidden else { return }
+            window.titleVisibility = .hidden
+        }
+
+        deinit {
+            NSObject.cancelPreviousPerformRequests(withTarget: self)
         }
     }
 }
