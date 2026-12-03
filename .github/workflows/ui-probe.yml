@@ -1,8 +1,8 @@
 name: UI probe
 
 # Clicks the macOS window and uploads screenshots. Does not publish a Release.
+# Manual only. A push or pull request must not queue a macOS runner.
 on:
-  pull_request:
   workflow_dispatch:
 
 permissions:
