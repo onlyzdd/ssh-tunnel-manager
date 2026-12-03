@@ -1268,6 +1268,136 @@
           }
         }
       }
+    },
+    "Configuration" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "配置"
+          }
+        }
+      }
+    },
+    "Import" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "导入"
+          }
+        }
+      }
+    },
+    "Export" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "导出"
+          }
+        }
+      }
+    },
+    "Import configuration" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "导入配置"
+          }
+        }
+      }
+    },
+    "Export configuration" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "导出配置"
+          }
+        }
+      }
+    },
+    "Replace the current configuration?" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要替换当前配置吗？"
+          }
+        }
+      }
+    },
+    "This replaces every tunnel and group with the file. A running tunnel stays connected when its connection settings are unchanged. It is disconnected when it is missing from the file, and restarted when its connection settings changed. Tunnels that were not running are not started." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这会用文件里的内容替换全部隧道和分组。正在运行的隧道如果连接设置没变，会保持连接；如果文件里没有它，会被断开；如果连接设置有变化，会按新设置重新连接。原先没在运行的隧道不会被启动。"
+          }
+        }
+      }
+    },
+    "The file isn’t a tunnel configuration. The current configuration was not changed." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个文件不是隧道配置。当前配置没有改动。"
+          }
+        }
+      }
+    },
+    "The file contains more than one entry with the same id. The current configuration was not changed." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "文件里有多条相同 id 的记录。当前配置没有改动。"
+          }
+        }
+      }
+    },
+    "Couldn’t read the configuration file. The current configuration was not changed." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法读取配置文件。当前配置没有改动。"
+          }
+        }
+      }
+    },
+    "Couldn’t export the configuration file." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法导出配置文件。"
+          }
+        }
+      }
+    },
+    "OK" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "好"
+          }
+        }
+      }
+    },
+    "Cancel" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取消"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

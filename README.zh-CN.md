@@ -100,6 +100,8 @@ xcodebuild -scheme SSHTunnelManager -configuration Release
 
 配置存储在 `~/Library/Application Support/SSHTunnelManager/tunnels.json`。
 
+这个文件是 JSON 数组。当前格式会缩进排版并按键名排序，每一项是侧边栏条目：`{"kind":"tunnel","tunnel":{...}}` 或 `{"kind":"divider","divider":{...}}`。旧版「隧道对象数组」仍可读取。主窗口侧边栏底部的 **导入** 和 **导出** 使用同一格式。导出时自己选择保存位置。当前列表不为空时，导入会先确认再替换：正在运行且连接设置没变的隧道保持连接，连接设置变了会断开并按新设置重连，文件里没有的会被断开。原先没在运行的隧道不会被启动。
+
 ### SOCKS 代理
 
 将端口映射的类型设置为 **SOCKS** 即可实现动态代理 (`ssh -D`)。将你的浏览器、系统代理或工具指向 `127.0.0.1:<端口>`。当隧道连接后，详情视图的 **Usage** 部分会提供可直接复制的地址以及 `socks5h://` / `socks5://` URL。

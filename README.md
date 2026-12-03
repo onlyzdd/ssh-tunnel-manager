@@ -99,6 +99,8 @@ Requires Xcode 15+ and macOS 14+.
 
 Config is stored in `~/Library/Application Support/SSHTunnelManager/tunnels.json`.
 
+The file is a JSON array. The current format is pretty-printed with sorted keys, and each entry is a sidebar item: `{"kind":"tunnel","tunnel":{...}}` or `{"kind":"divider","divider":{...}}`. An older file that is a bare array of tunnels is still read. **Import** and **Export** at the bottom of the main window sidebar use this same format. Export asks where to save. When the list is not empty, import asks before replacing it: a running tunnel stays connected when its connection settings are unchanged, restarts when they changed, and is disconnected when the file no longer contains it. Tunnels that were not running are not started.
+
 ### SOCKS proxy
 
 Set a port mapping's type to **SOCKS** for a dynamic proxy (`ssh -D`). Point your browser, system proxy, or a tool at `127.0.0.1:<port>`. When the tunnel is connected, the detail view's **Usage** section has the address and `socks5h://` / `socks5://` URLs ready to copy.

@@ -25,6 +25,10 @@ struct TunnelDetailView: View {
     // system-proxy usage rows. nil until detected (or when the default route
     // isn't a networksetup service, e.g. a VPN utun) — rows show Wi-Fi then.
     @State private var activeNetworkService: String?
+    /// Epoch of the configuration this draft was loaded from. Import bumps it
+    /// so a stale draft is not written back over the file.
+    @State private var loadedEpoch = 0
+    @State private var suppressSave = false
 
     enum Field: Hashable {
         case name, host, port, identityFile, alias
@@ -104,6 +108,7 @@ struct TunnelDetailView: View {
 
     var body: some View {
         let _ = uiLanguage
+        let _ = tunnelManager.configurationEpoch
         Form {
             Section {
                 HStack {
@@ -539,42 +544,31 @@ struct TunnelDetailView: View {
                 .disabled(!hasChanges)
             }
         }
+        .onAppear {
+            loadedEpoch = tunnelManager.configurationEpoch
+        }
         .onChange(of: tunnel.id) { _, _ in
             // `tunnel` is already the newly selected one. `editedTunnel` is
             // still the previous draft. Compare it with the saved copy: a
             // plain click must not encode tunnels.json or restart ssh.
             // A save of this same tunnel does not change the id, so it does
             // not land here and cannot wipe an edit made right after a blur.
-            if editedTunnel.id != tunnel.id,
+            if tunnelManager.configurationEpoch == loadedEpoch,
+               editedTunnel.id != tunnel.id,
                let stored = tunnelManager.tunnels.first(where: { $0.id == editedTunnel.id }),
                editedTunnel != stored {
                 tunnelManager.updateTunnel(editedTunnel)
             }
-            let loaded = tunnel
-            var transaction = Transaction()
-            transaction.disablesAnimations = true
-            withTransaction(transaction) {
-                // Resign first so a focused field commits into the previous
-                // draft. A commit that arrives after the swap would paint the
-                // previous tunnel's text into this one; the async pass below
-                // puts the loaded values back.
-                focusedField = nil
-                editedTunnel = loaded
-                showJumpHost = !(loaded.proxyJump ?? "").isEmpty
-                showExtraOptions = !(loaded.extraOptions ?? "").isEmpty
-                showLocalCommand = !(loaded.localCommand ?? "").isEmpty
-                showCustomCommand = !(loaded.customCommand ?? "").isEmpty
-                showControlPath = !(loaded.controlPath ?? "").isEmpty
-                showMore = Self.needsMore(loaded)
-            }
-            DispatchQueue.main.async {
-                guard editedTunnel.id == loaded.id, editedTunnel != loaded else { return }
-                var transaction = Transaction()
-                transaction.disablesAnimations = true
-                withTransaction(transaction) {
-                    editedTunnel = loaded
-                }
-            }
+            loadedEpoch = tunnelManager.configurationEpoch
+            adopt(tunnel, allowSave: true)
+        }
+        .onChange(of: tunnelManager.configurationEpoch) { _, epoch in
+            // Import replaced the saved tunnel under this editor. Drop the
+            // draft; writing it back would undo the file the user just chose.
+            guard epoch != loadedEpoch else { return }
+            loadedEpoch = epoch
+            guard editedTunnel.id == tunnel.id else { return }
+            adopt(tunnel, allowSave: false)
         }
         .onChange(of: focusedField) { oldValue, newValue in
             // Ids differ while a sidebar click is loading the next tunnel.
@@ -605,7 +599,41 @@ struct TunnelDetailView: View {
         return port
     }
 
+    /// Load `loaded` into the form. Resigning focus can commit a text field
+    /// after the swap; the async pass puts the loaded values back.
+    private func adopt(_ loaded: Tunnel, allowSave: Bool) {
+        if !allowSave { suppressSave = true }
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) {
+            // Resign first so a focused field commits into the previous
+            // draft. A commit that arrives after the swap would paint the
+            // previous tunnel's text into this one; the async pass below
+            // puts the loaded values back.
+            focusedField = nil
+            editedTunnel = loaded
+            showJumpHost = !(loaded.proxyJump ?? "").isEmpty
+            showExtraOptions = !(loaded.extraOptions ?? "").isEmpty
+            showLocalCommand = !(loaded.localCommand ?? "").isEmpty
+            showCustomCommand = !(loaded.customCommand ?? "").isEmpty
+            showControlPath = !(loaded.controlPath ?? "").isEmpty
+            showMore = Self.needsMore(loaded)
+        }
+        DispatchQueue.main.async {
+            if editedTunnel.id == loaded.id, editedTunnel != loaded {
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) {
+                    editedTunnel = loaded
+                }
+            }
+            if !allowSave { suppressSave = false }
+        }
+    }
+
     private func saveChanges() {
+        guard !suppressSave else { return }
+        guard tunnelManager.configurationEpoch == loadedEpoch else { return }
         tunnelManager.updateTunnel(editedTunnel)
     }
 
